@@ -151,6 +151,21 @@ Do not treat arbitrary signed files as safe to render, extract, or execute. Appl
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting guidance and [CHANGELOG.md](CHANGELOG.md) for release notes.
 
+## Crypto-agile key registry dependency
+
+This client now consumes the crypto-agile `majik-key-client 1.3.0` and `majik-key 1.3.0`
+implementations. The development dependency sources are pinned to exact Git commits so the
+signature client, the key client and the core key crate share the same Rust types and registry
+definitions. The Majik File development patch also relaxes its `jiff` constraint so the
+combined graph can resolve against the core's `jiff 1.1.x` requirement.
+
+Release order: publish `majik-key 1.3.0`, then `majik-key-client 1.3.0`, then the
+compatible `majik-file 1.2.1` patch release with the relaxed `jiff` range, then a
+`majik-signature` release built against the same `majik-key 1.3.0` source, and finally publish
+this signature-client release. The explicit version requirements are retained alongside the Git
+pins for development; packaged manifests will resolve the crates.io releases. Do not publish
+this crate until those upstream packages are available.
+
 ## License
 
 [Apache-2.0](LICENSE) — free for personal and commercial use.
