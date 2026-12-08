@@ -31,3 +31,5 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 
 [profile.dev.package."*"]
 opt-level = 3
+[patch.crates-io]
+majik-file = { git = "https://github.com/Majikah/majik-file-rust", rev = "d81aa2c5f934e8d5d6dc452f77e1b3e0b7e2a720" }
