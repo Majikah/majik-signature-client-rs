@@ -61,3 +61,54 @@ impl SigEvent {
         }
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::v2::SignV2Result;
+    use majik_signature::{MajikHashJSON, MajikSignatureV2JSON};
+
+    #[test]
+    fn v2_sign_event_keeps_the_sign_wire_name_and_unwrapped_record() {
+        let content_hash = MajikHashJSON {
+            alg: "SHA-256".into(),
+            hash: "c".repeat(64),
+        };
+        let signature = MajikSignatureV2JSON {
+            version: 2,
+            payload_version: 2,
+            signer_id: "test-signer".into(),
+            keys: Vec::new(),
+            content_hash: content_hash.clone(),
+            content_type: Some("text/plain".into()),
+            timestamp: "2026-12-13T00:00:00.000Z".into(),
+            signatures: Vec::new(),
+            allowlist_hash: None,
+            valid_until: None,
+            version_chain_hash: None,
+            session_context_hash: None,
+            policy_hash: None,
+            tsa: None,
+        };
+        let result = SignV2Result {
+            signature: signature.clone(),
+            protocol_version: 2,
+            signer_id: signature.signer_id.clone(),
+            content_hash: content_hash.clone(),
+            timestamp: signature.timestamp.clone(),
+            content_type: signature.content_type.clone(),
+        };
+
+        let event = SigOnlyEvent::Sign(Box::new(SignEventPayload::from(&result)));
+        let json = serde_json::to_value(event).unwrap();
+
+        assert_eq!(json["type"], "sign");
+        assert_eq!(json["payload"]["protocolVersion"], 2);
+        assert_eq!(json["payload"]["signature"]["version"], 2);
+        assert_eq!(json["payload"]["contentHash"], content_hash.hash);
+        assert_eq!(json["payload"]["contentHashAlgorithm"], content_hash.alg);
+        assert_eq!(json["payload"]["contentHashEntry"]["alg"], content_hash.alg);
+        assert_eq!(json["payload"]["contentHashEntry"]["hash"], content_hash.hash);
+    }
+}
