@@ -20,8 +20,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::contacts::majik_contact::{
     MajikApiResponse, MajikContact, MajikContactGroup, MajikContactMeta,
-    PartialMajikContactGroupMeta, SerializedMajikContactGroup,
-    SerializedMajikContactV2 as SerializedMajikContact, SYSTEM_GROUP_ID_FAVORITES,
+    PartialMajikContactGroupMeta, SerializedMajikContactGroup, SYSTEM_GROUP_ID_FAVORITES,
 };
 use crate::contacts::{self, codec, ContactManager};
 use majik_key_client::{
@@ -470,7 +469,9 @@ impl SignatureClient {
                 "Invalid contact -- missing required fields".into(),
             ));
         }
-        let json = contact.to_json()?;
+        let json = contact
+            .to_json()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))?;
         {
             let mut contacts = self.shared.lock_contacts()?;
             contacts.add_contact(contact)?;
