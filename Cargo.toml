@@ -32,4 +32,5 @@ rusqlite = { version = "0.44.0", features = ["bundled"] }
 [profile.dev.package."*"]
 opt-level = 3
 [patch.crates-io]
-majik-file = "1.2.0"
+# Temporary until majik-file 1.2.1 publishes the relaxed jiff requirement.
+majik-file = { git = "https://github.com/Majikah/majik-file-rust", rev = "d81aa2c5f934e8d5d6dc452f77e1b3e0b7e2a720" }
