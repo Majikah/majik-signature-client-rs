@@ -5,8 +5,8 @@
 
 use majik_contact::{
     MajikApiResponse, MajikContact, MajikContactGroup, MajikContactMeta,
-    PartialMajikContactGroupMeta, SerializedMajikContactV2 as SerializedMajikContact, SerializedMajikContactGroup,
-    SYSTEM_GROUP_ID_BLOCKED,
+    PartialMajikContactGroupMeta, SerializedMajikContactGroup,
+    SerializedMajikContactV2 as SerializedMajikContact, SYSTEM_GROUP_ID_BLOCKED,
 };
 use serde::{Deserialize, Serialize};
 
@@ -113,7 +113,8 @@ impl ContactManager {
 
     fn persist_group(&self, id: &str) -> Result<()> {
         let group = self.groups.get_group_or_err(id)?;
-        self.group_repo.save(&group.to_json().map_err(|error| merr(error.to_string()))?)
+        self.group_repo
+            .save(&group.to_json().map_err(|error| merr(error.to_string()))?)
     }
 
     fn persist_all_groups(&self) -> Result<()> {
