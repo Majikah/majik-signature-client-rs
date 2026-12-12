@@ -189,7 +189,7 @@ impl SignatureClient {
     // ── Create ───────────────────────────────────────────────────────────────
 
     pub fn backup_contacts(&self) -> Result<Vec<u8>> {
-        let json = lock(&self.shared.contacts)?.to_json();
+        let json = lock(&self.shared.contacts)?.to_json()?;
         pack(&MAGIC_CONTACTS, json)
     }
 
@@ -199,7 +199,7 @@ impl SignatureClient {
     }
 
     pub fn backup_app_data(&mut self) -> Result<Vec<u8>> {
-        let contacts = lock(&self.shared.contacts)?.to_json();
+        let contacts = lock(&self.shared.contacts)?.to_json()?;
         let stamps = lock(&self.shared.stamps)?.to_json()?;
         let preferences = self.get_user_app_preferences().ok();
         pack(
