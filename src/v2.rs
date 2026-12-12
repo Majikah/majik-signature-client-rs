@@ -774,16 +774,12 @@ impl SignatureClient {
             |key| {
                 let mut outcomes = Vec::with_capacity(files.len());
                 for entry in files {
-                    let outcome = SignatureCore::sign_file(
-                        &entry.file,
-                        key,
-                        Some(&entry.options),
-                    )
-                    .and_then(|result| {
-                        let serialized = result.signature.serialize()?;
-                        Ok((result, serialized))
-                    })
-                    .map_err(|error| error.to_string());
+                    let outcome = SignatureCore::sign_file(&entry.file, key, Some(&entry.options))
+                        .and_then(|result| {
+                            let serialized = result.signature.serialize()?;
+                            Ok((result, serialized))
+                        })
+                        .map_err(|error| error.to_string());
                     outcomes.push(outcome);
                 }
                 Ok(outcomes)
@@ -798,12 +794,11 @@ impl SignatureClient {
                 Ok((signed, serialized)) => {
                     if entry.save_history != Some(false) {
                         let signature = signed.signature.to_json();
-                        let history_envelope = signing_ctx.identity.as_ref().map(|identity| {
-                            LogEnvelope {
+                        let history_envelope =
+                            signing_ctx.identity.as_ref().map(|identity| LogEnvelope {
                                 data: signed.blob.clone(),
                                 identity: identity.clone(),
-                            }
-                        });
+                            });
                         record_v2_sign_history(
                             self,
                             &signature,
