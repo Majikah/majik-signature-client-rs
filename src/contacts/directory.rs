@@ -13,7 +13,7 @@
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
-use majik_contact::{MajikApiResponse, MajikContact, MajikContactMeta, SerializedMajikContact};
+use majik_contact::{MajikApiResponse, MajikContact, MajikContactMeta, SerializedMajikContactV2 as SerializedMajikContact};
 use serde::Serialize;
 
 use super::error::{ContactManagerError, Result};
@@ -248,8 +248,11 @@ impl ContactDirectory {
 
     // ── Serialization ────────────────────────────────────────────────────────
 
-    pub fn to_json(&self) -> Vec<SerializedMajikContact> {
-        self.contacts.values().map(|c| c.to_json()).collect()
+    pub fn to_json(&self) -> Result<Vec<SerializedMajikContact>> {
+        self.contacts
+            .values()
+            .map(|contact| contact.to_json().map_err(ContactManagerError::from))
+            .collect()
     }
 
     /// Replace the directory contents. Malformed entries are skipped and reported (TS only
@@ -261,9 +264,12 @@ impl ContactDirectory {
             let id = item.id.clone();
             // `MajikContact::from_json` accepts e.g. an empty public key, so apply the same
             // validation as `add_contact` before trusting a stored row.
-            let parsed = MajikContact::from_json(item)
+            let parsed = serde_json::to_value(item)
                 .map_err(ContactManagerError::from)
-                .and_then(|c| validate(&c).map(|()| c));
+                .and_then(|value| {
+                    MajikContact::from_json(value).map_err(ContactManagerError::from)
+                })
+                .and_then(|contact| validate(&contact).map(|()| contact));
             match parsed {
                 Ok(contact) => self.insert(contact),
                 Err(e) => skipped.push(SkippedContact {
