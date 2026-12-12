@@ -401,7 +401,6 @@ impl SignatureClient {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
