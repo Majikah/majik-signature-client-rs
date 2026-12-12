@@ -10,13 +10,29 @@ use serde::Serialize;
 
 use crate::logs::{HistoryLog, UserActivityLog};
 use crate::signing::{SignEventPayload, VerifyResult};
+use serde_json::Value;
 use crate::stamps::StampMeta;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum VerifyEventPayload {
+    /// Legacy V1 verify result retains its existing wire representation.
+    V1(VerifyResult),
+    /// Versioned V2 verification summary.
+    V2(Value),
+}
+
+impl From<VerifyResult> for VerifyEventPayload {
+    fn from(value: VerifyResult) -> Self {
+        Self::V1(value)
+    }
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", content = "payload", rename_all = "kebab-case")]
 pub enum SigOnlyEvent {
     Sign(Box<SignEventPayload>),
-    Verify(VerifyResult),
+    Verify(VerifyEventPayload),
     NewStamp(StampMeta),
     RemovedStamp(String),
     NewContact(SerializedMajikContact),
