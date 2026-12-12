@@ -11,9 +11,8 @@ use majik_signature::{
     CanSignResultV2, EnvelopeInfoV2, ExpectedSignerV2, FileVerificationV2, IntegrityResultV2,
     MajikSignature as SignatureCore, MajikSignatureRecordInput, MajikSignatureRecordV2,
     MajikSignatureV2JSON, MultiSigEnvelopeV2JSON, SealInfoV2, SignFileDetachedV2Result,
-    SignFileV2Options, SignFileV2Result, SignOptionsV2, SignatoriesFilterV2,
-    SignatoriesResultV2, SignerKeyEntry, VerificationOutput, VerificationResultV2,
-    VerifyFileV2Options,
+    SignFileV2Options, SignFileV2Result, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2,
+    SignerKeyEntry, VerificationOutput, VerificationResultV2, VerifyFileV2Options,
 };
 use serde::Serialize;
 use serde_json::Value;
