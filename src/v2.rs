@@ -202,10 +202,7 @@ impl SignatureClient {
 
         // Match the TypeScript client's algorithm-tagged history reference and
         // preserve the full digest entry for lossless history exports.
-        let history_reference = format!(
-            "{}:{}",
-            result.content_hash.alg, result.content_hash.hash
-        );
+        let history_reference = format!("{}:{}", result.content_hash.alg, result.content_hash.hash);
         let mut note = OpNote::new(&history_reference, HistoryType::Sign, ctx.source);
         note.signer_count = Some(1);
         note.digest_algorithm = Some(result.content_hash.alg.clone());
@@ -217,7 +214,9 @@ impl SignatureClient {
             None,
         );
 
-        self.emit(SigOnlyEvent::Sign(Box::new(SignEventPayload::from(&result))));
+        self.emit(SigOnlyEvent::Sign(Box::new(SignEventPayload::from(
+            &result,
+        ))));
         Ok(result)
     }
 
