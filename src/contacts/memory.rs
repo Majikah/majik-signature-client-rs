@@ -2,7 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use majik_contact::{SerializedMajikContact, SerializedMajikContactGroup};
+use majik_contact::{SerializedMajikContactV2 as SerializedMajikContact, SerializedMajikContactGroup};
 
 use super::error::{ContactManagerError, Result};
 use super::storage::{ContactRepo, GroupRepo};
