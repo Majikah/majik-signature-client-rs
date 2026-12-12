@@ -638,7 +638,7 @@ impl SignatureClient {
         self.group_change(|c| {
             c.add_contact_to_group(group_id, contact_id)?
                 .to_json()
-                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))
         })
     }
 
@@ -650,7 +650,7 @@ impl SignatureClient {
         self.group_change(|c| {
             c.add_contacts_to_group(group_id, contact_ids)?
                 .to_json()
-                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))
         })
     }
 
@@ -662,7 +662,7 @@ impl SignatureClient {
         self.group_change(|c| {
             c.remove_contact_from_group(group_id, contact_id)?
                 .to_json()
-                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))
         })
     }
 
@@ -677,7 +677,7 @@ impl SignatureClient {
             c.move_contact_between_groups(contact_id, from_group_id, to_group_id)?;
             c.get_group_or_err(to_group_id)?
                 .to_json()
-                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))
         })
     }
 
@@ -688,7 +688,7 @@ impl SignatureClient {
         self.group_change(|c| {
             c.add_to_favorites(contact_id)?
                 .to_json()
-                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))
         })
     }
 
@@ -699,7 +699,7 @@ impl SignatureClient {
         self.group_change(|c| {
             c.remove_from_favorites(contact_id)?
                 .to_json()
-                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))
         })
     }
 
