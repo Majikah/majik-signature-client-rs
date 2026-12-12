@@ -444,7 +444,6 @@ impl LogRecord for UserActivityLog {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
