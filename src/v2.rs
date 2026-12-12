@@ -21,7 +21,9 @@ use serde_json::Value;
 use crate::client::SignatureClient;
 use crate::contacts::majik_contact::MajikContact;
 use crate::error::{Result, SignatureClientError};
-use crate::signing::OpContext;
+use crate::events::SigOnlyEvent;
+use crate::logs::{HistorySource, HistoryType};
+use crate::signing::{OpContext, OpNote, SignEventPayload};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
 /// keys and are never selected implicitly.
@@ -57,6 +59,8 @@ pub struct SealV2Result {
 pub struct SignV2Result {
     /// Versioned V2 record, preserving every key ID, signature and tagged hash.
     pub signature: MajikSignatureV2JSON,
+    /// Wire protocol version for TypeScript-client parity.
+    pub protocol_version: u8,
     pub signer_id: String,
     pub content_hash: majik_signature::MajikHashJSON,
     pub timestamp: String,
