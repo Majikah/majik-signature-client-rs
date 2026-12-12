@@ -151,20 +151,45 @@ Do not treat arbitrary signed files as safe to render, extract, or execute. Appl
 
 See [SECURITY.md](SECURITY.md) for vulnerability reporting guidance and [CHANGELOG.md](CHANGELOG.md) for release notes.
 
-## Crypto-agile key registry dependency
+## Crypto-agile dependency alignment
 
-This client now consumes the crypto-agile `majik-key-client 1.3.0` and `majik-key 1.3.0`
-implementations. The development dependency sources are pinned to exact Git commits so the
-signature client, the key client and the core key crate share the same Rust types and registry
-definitions. The Majik File development patch also relaxes its `jiff` constraint so the
-combined graph can resolve against the core's `jiff 1.1.x` requirement.
+This client now targets the published Rust crypto stack:
 
-Release order: publish `majik-key 1.3.0`, then `majik-key-client 1.3.0`, then the
-compatible `majik-file 1.2.1` patch release with the relaxed `jiff` range, then a
-`majik-signature` release built against the same `majik-key 1.3.0` source, and finally publish
-this signature-client release. The explicit version requirements are retained alongside the Git
-pins for development; packaged manifests will resolve the crates.io releases. Do not publish
-this crate until those upstream packages are available.
+- `majik-key 1.4.0`
+- `majik-key-client 1.4.0`
+- `majik-signature 2.2.0`
+
+The direct `majik-key` dependency intentionally matches the version used by
+`majik-key-client` and `majik-signature`, so all three resolve the same
+`MajikKey` and registry types from crates.io. These dependencies are no
+longer pinned to development Git revisions.
+
+### Temporary Majik File compatibility override
+
+The published `majik-file 1.2.0` manifest pins `jiff = "=1.0.3"`, while the
+updated key and signature crates require `jiff ^1.1.1`. That exact pin makes
+Cargo unable to resolve the unified 1.x dependency graph.
+
+The temporary `[patch.crates-io]` entry uses the single-commit change from
+[majik-file-rust PR #4](https://github.com/Majikah/majik-file-rust/pull/4),
+which relaxes the exact `jiff` pin without changing the Majik File API. It is
+kept only to make this development branch buildable while the upstream patch
+is merged and released.
+
+### Release readiness
+
+Before publishing this client:
+
+1. Merge [majik-file-rust PR #4](https://github.com/Majikah/majik-file-rust/pull/4).
+2. Publish the compatible `majik-file 1.2.1` patch release.
+3. Change this crate's `majik-file` dependency to `1.2.1` and remove the
+   temporary Git patch.
+4. Run the full CI matrix and verify the published dependency graph with
+   `cargo package --locked` / `cargo publish --dry-run`.
+
+The crypto stack versions above are already published; the Majik File
+compatibility release is the remaining registry prerequisite. Do not publish
+this crate while the Git patch is present.
 
 ## License
 
