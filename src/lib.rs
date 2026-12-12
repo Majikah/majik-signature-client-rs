@@ -76,14 +76,14 @@ pub use shared::{SigShared, MAX_ACTIVITY_LOGS};
 pub use signing::{OpContext, SigInput, SignResult, SignerRef, VerifyResult, VerifyTarget};
 /// Encrypted signature stamp types.
 pub use stamps::{MajikSignatureStamp, StampAssetKind, StampJson, StampMeta};
-/// V2 signer references and signing results.
-pub use v2::{SignV2Result, SignerRefV2};
 /// Public streaming option, result, file-handle, progress, and atomic-write helpers.
 pub use streaming::{
     write_atomic_bytes, write_atomic_with, BatchStreamingFileOptions, OpenedStreamFile,
     StreamingBatchPathInput, StreamingBatchProgress, StreamingDetachedSignResult,
     StreamingEmbeddedSignResult, StreamingFileOptions, StreamingOutput,
 };
+/// V2 signer references and signing results.
+pub use v2::{SignV2Result, SignerRefV2};
 
 /// Contact manager compatibility namespace.
 pub use contacts as majik_contact_manager;
