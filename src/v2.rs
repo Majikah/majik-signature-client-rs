@@ -8,7 +8,8 @@
 use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
 use majik_signature::{
-    CanSignResultV2, EnvelopeInfoV2, ExpectedSignerV2, FileVerificationV2, IntegrityResultV2,
+    CanSignResultV2, EnvelopeInfoV2, EnvelopeInputV2, ExpectedSignerV2, FileVerificationV2,
+    IntegrityResultV2,
     MajikSignature as SignatureCore, MajikSignatureRecordInput, MajikSignatureRecordV2,
     MajikSignatureV2JSON, MultiSigEnvelopeV2JSON, SealInfoV2, SignFileDetachedV2Result,
     SignFileV2Options, SignFileV2Result, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2,
@@ -80,7 +81,9 @@ fn contact_expected_signer(
     contact: &MajikContact,
     algorithms: &[String],
 ) -> Result<ExpectedSignerV2> {
-    let projection = contact.to_expected_signer_v2(algorithms)?;
+    let projection = contact
+        .to_expected_signer_v2(algorithms)
+        .map_err(|error| SignatureClientError::Invalid(error.to_string()))?;
     Ok(ExpectedSignerV2 {
         signer_id: projection.signer_id,
         keys: projection
@@ -252,6 +255,16 @@ impl SignatureClient {
             .map(|(result, _)| result)
     }
 
+    /// Verify detached V2 evidence against independently trusted signers.
+    pub fn verify_file_detached_v2(
+        &self,
+        file: &[u8],
+        envelope: &EnvelopeInputV2,
+        options: Option<&VerifyFileV2Options>,
+    ) -> Result<FileVerificationV2> {
+        Ok(SignatureCore::verify_file_detached(file, envelope, options)?)
+    }
+
     /// Verify an embedded V2 file. Supply trusted expected signers wherever
     /// identity must be independently established; enabling embedded signer
     /// keys only verifies against self-asserted keys.
@@ -317,6 +330,21 @@ impl SignatureClient {
             mime_type,
             force_fallback,
             filter,
+        )?)
+    }
+
+    /// Read the complete V2 signer view, including signers of open envelopes,
+    /// while preserving each participant's registered key IDs.
+    pub fn get_v2_all_signatories(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<Option<SignatoriesResultV2>> {
+        Ok(SignatureCore::get_all_signatories(
+            file,
+            mime_type,
+            force_fallback,
         )?)
     }
 
