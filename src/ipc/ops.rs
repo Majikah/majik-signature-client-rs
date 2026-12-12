@@ -2,7 +2,6 @@
 //! locks the client and calls these. Account-level commands (create / unlock / ...) come from
 //! `majik_key_client::ipc`, called on `client.keys_mut()`.
 
-use crate::contacts;
 use crate::contacts::majik_contact::{
     MajikContact, MajikContactMeta, SerializedMajikContactGroup,
     SerializedMajikContactV2 as SerializedMajikContact,
