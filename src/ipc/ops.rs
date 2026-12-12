@@ -18,8 +18,8 @@ use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
     BatchFileInput, BatchSignMode, BatchSignOptions, BatchSignResult, BatchVerifyInput,
     EnvelopeInfo, EnvelopeInput, ExpectedSigner, MajikChainAnchor, MajikSessionSigningContext,
-    MajikSignatureJSON, MajikTimestamp, SealInfo, SessionFileSignOptions,
-    SignOptions, SignatoriesFilter, SignatoriesResult, SignatoryInfo, VerificationResult,
+    MajikSignatureJSON, MajikTimestamp, SealInfo, SessionFileSignOptions, SignOptions,
+    SignatoriesFilter, SignatoriesResult, SignatoryInfo, VerificationResult,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
