@@ -1062,4 +1062,13 @@ mod tests {
         assert!(required_key_ids(&[]).is_err());
         assert!(required_key_ids(&["not-a-registered-algorithm".to_string()]).is_err());
     }
+
+    #[test]
+    fn empty_client_batch_returns_without_unlocking_an_account() {
+        let mut client = SignatureClient::in_memory();
+        let results = client
+            .batch_sign_files_v2(&[], &OpContext::default())
+            .expect("an empty batch requires no account");
+        assert!(results.is_empty());
+    }
 }
