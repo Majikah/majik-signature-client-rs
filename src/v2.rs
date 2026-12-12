@@ -417,7 +417,11 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<bool> {
-        Ok(SignatureCore::is_multi_sig(file, mime_type, force_fallback)?)
+        Ok(SignatureCore::is_multi_sig(
+            file,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Detect whether the file contains a V2 signature envelope.
@@ -427,7 +431,11 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<bool> {
-        Ok(SignatureCore::has_signature(file, mime_type, force_fallback)?)
+        Ok(SignatureCore::has_signature(
+            file,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Detect a V2-signed file. This checks presence, not trust or validity.
@@ -456,7 +464,9 @@ impl SignatureClient {
         envelope: &EnvelopeInputV2,
         options: Option<&VerifyFileV2Options>,
     ) -> Result<majik_signature::protocol::v2::types::FileChainVerificationV2> {
-        Ok(SignatureCore::verify_detached_chain(file, envelope, options)?)
+        Ok(SignatureCore::verify_detached_chain(
+            file, envelope, options,
+        )?)
     }
 
     /// Verify an archive of prior file revisions against an embedded V2 chain.
@@ -466,7 +476,9 @@ impl SignatureClient {
         revisions: &[&[u8]],
         options: Option<&majik_signature::protocol::v2::embed::VerifyFileRevisionsV2Options>,
     ) -> Result<majik_signature::protocol::v2::types::RevisionSetVerificationV2> {
-        Ok(SignatureCore::verify_file_revisions(final_file, revisions, options)?)
+        Ok(SignatureCore::verify_file_revisions(
+            final_file, revisions, options,
+        )?)
     }
 
     /// Verify an archive of prior file revisions against detached V2 evidence.
@@ -478,10 +490,7 @@ impl SignatureClient {
         options: Option<&majik_signature::protocol::v2::embed::VerifyFileRevisionsV2Options>,
     ) -> Result<majik_signature::protocol::v2::types::RevisionSetVerificationV2> {
         Ok(SignatureCore::verify_detached_revisions(
-            final_file,
-            revisions,
-            envelope,
-            options,
+            final_file, revisions, envelope, options,
         )?)
     }
 
@@ -492,7 +501,11 @@ impl SignatureClient {
         expected_order: &[ExpectedSignerV2],
         options: Option<&majik_signature::protocol::v2::embed::VerifyFileOrderV2Options>,
     ) -> Result<majik_signature::protocol::v2::types::SignatureOrderResultV2> {
-        Ok(SignatureCore::verify_file_order(file, expected_order, options)?)
+        Ok(SignatureCore::verify_file_order(
+            file,
+            expected_order,
+            options,
+        )?)
     }
 
     /// Verify chronological signing order for detached V2 evidence.
@@ -571,7 +584,11 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<Vec<majik_signature::ChainAnchorV2>> {
-        Ok(SignatureCore::get_chain_anchors(file, mime_type, force_fallback)?)
+        Ok(SignatureCore::get_chain_anchors(
+            file,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Extract typed V2 signature records from a signed file.
@@ -581,7 +598,11 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<Vec<MajikSignatureRecordV2>> {
-        Ok(SignatureCore::extract_from(file, mime_type, force_fallback)?)
+        Ok(SignatureCore::extract_from(
+            file,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Strip V2 signature metadata from a file while preserving its payload.
@@ -614,9 +635,7 @@ impl SignatureClient {
         options: Option<&majik_signature::BatchSignOptionsV2>,
         ctx: &OpContext,
     ) -> Result<majik_signature::BatchSignResultV2> {
-        let algorithms = selected_algorithms(
-            options.and_then(|value| value.algorithms.as_deref()),
-        );
+        let algorithms = selected_algorithms(options.and_then(|value| value.algorithms.as_deref()));
         let required_keys = required_key_ids(&algorithms)?;
         let signed = self.with_signing_key_for_key_ids(
             ctx.account_id.as_deref(),
@@ -646,10 +665,7 @@ impl SignatureClient {
             &required_keys,
             |key| {
                 Ok(SignatureCore::sign_batch_detached_stream(
-                    files,
-                    key,
-                    options,
-                    streaming,
+                    files, key, options, streaming,
                 )?)
             },
         );
@@ -664,7 +680,9 @@ impl SignatureClient {
         files: &[majik_signature::BatchVerifyInputV2],
         options: Option<&majik_signature::BatchVerifyOptionsV2>,
     ) -> Result<Vec<majik_signature::FileVerifyResultV2>> {
-        Ok(SignatureCore::verify_files_from_mjksmap(map, files, options)?)
+        Ok(SignatureCore::verify_files_from_mjksmap(
+            map, files, options,
+        )?)
     }
 
     /// Verify reader inputs against a V2 MJKSMAP with bounded memory.
@@ -676,10 +694,7 @@ impl SignatureClient {
         streaming: &mut majik_signature::BatchStreamingOptionsV2<'_>,
     ) -> Result<Vec<majik_signature::FileVerifyResultV2>> {
         Ok(SignatureCore::verify_files_from_mjksmap_stream(
-            map,
-            files,
-            options,
-            streaming,
+            map, files, options, streaming,
         )?)
     }
 
@@ -722,26 +737,21 @@ impl SignatureClient {
 
     /// Issue a V2 timestamp token using a selected TSA signing-key profile.
     pub fn sign_tsa_v2(
-        &self,
+        &mut self,
         request: &majik_signature::MajikTsaRequestV2,
         tsa: majik_signature::TsaIdentityV2,
         options: Option<&majik_signature::SignTsaOptionsV2>,
+        ctx: &OpContext,
     ) -> Result<majik_signature::MajikTimestampV2> {
-        let algorithms = selected_algorithms(
-            options.and_then(|value| value.algorithms.as_deref()),
-        );
+        let algorithms = selected_algorithms(options.and_then(|value| value.algorithms.as_deref()));
         let required_keys = required_key_ids(&algorithms)?;
-        let id = self.resolve_account_id(None)?;
-        let key = self.keys.key_manager().get(&id).ok_or_else(|| {
-            SignatureClientError::Invalid(format!("Account not found in keystore: \"{id}\""))
-        })?;
-        if !key.has_keys(&required_keys) {
-            return Err(SignatureClientError::Invalid(
-                "This account does not contain all signing keys required by the selected TSA algorithms."
-                    .into(),
-            ));
-        }
-        Ok(SignatureCore::sign_tsa(request, key, tsa, options)?)
+        let signed = self.with_signing_key_for_key_ids(
+            ctx.account_id.as_deref(),
+            false,
+            &required_keys,
+            |key| Ok(SignatureCore::sign_tsa(request, key, tsa, options)?),
+        );
+        self.report("signTsaV2", signed).map(|(result, _)| result)
     }
 
     /// Verify a V2 TSA token, optionally against an independently trusted TSA signer.
@@ -752,7 +762,6 @@ impl SignatureClient {
     ) -> Result<majik_signature::TsaVerificationResultV2> {
         Ok(SignatureCore::verify_tsa(signature, trusted_tsa_signer)?)
     }
-
 }
 
 #[cfg(test)]
