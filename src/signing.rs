@@ -11,8 +11,8 @@ use majik_file::MajikFileIdentity;
 use majik_key::{KeyId, MajikKey};
 use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
-    base64_to_bytes, ExpectedSigner, MajikSignatureJSON, MajikSignerPublicKeys,
-    SignOptions, VerificationResult,
+    base64_to_bytes, ExpectedSigner, MajikSignatureJSON, MajikSignerPublicKeys, SignOptions,
+    VerificationResult,
 };
 use serde::Serialize;
 
