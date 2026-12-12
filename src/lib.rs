@@ -83,7 +83,7 @@ pub use streaming::{
     StreamingEmbeddedSignResult, StreamingFileOptions, StreamingOutput,
 };
 /// V2 signer references and signing results.
-pub use v2::{SignV2Result, SignerRefV2};
+pub use v2::{SealV2Result, SignV2Result, SignerRefV2};
 
 /// Contact manager compatibility namespace.
 pub use contacts as majik_contact_manager;
