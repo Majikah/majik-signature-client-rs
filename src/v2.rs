@@ -40,6 +40,33 @@ pub enum SignerRefV2<'a> {
     Contact(&'a str),
 }
 
+/// One file in the client-level V2 batch fan-out.
+#[derive(Debug, Clone, Default)]
+pub struct BatchSignFileInputV2 {
+    /// Raw file bytes.
+    pub file: Vec<u8>,
+    /// Complete V2 file-signing options for this item.
+    pub options: SignFileV2Options,
+    /// Whether the signed bytes should be included in history; defaults to true.
+    pub save_history: Option<bool>,
+}
+
+/// Per-file result returned by the client-level V2 batch fan-out.
+#[derive(Debug, Clone)]
+pub struct BatchSignFileOutputV2 {
+    /// Signed file bytes, absent when this file failed.
+    pub blob: Option<Vec<u8>>,
+    /// V2 record created for this file, absent on failure.
+    pub signature: Option<MajikSignatureRecordV2>,
+    /// Canonical serialized signature record, absent on failure.
+    pub serialized: Option<String>,
+    /// File-format handler used for signing, absent on failure.
+    pub handler: Option<String>,
+    /// MIME type resolved for the file, absent on failure.
+    pub mime_type: Option<String>,
+    /// Human-readable per-file failure, absent on success.
+    pub error: Option<String>,
+}
 /// Result returned when applying an algorithm-agile V2 envelope seal.
 #[derive(Debug, Clone)]
 pub struct SealV2Result {
@@ -714,6 +741,106 @@ impl SignatureClient {
         SignatureCore::list_handlers()
     }
 
+    /// Sign several independent files under one account unlock.
+    ///
+    /// This mirrors the TypeScript client's client-level fan-out; it is
+    /// intentionally distinct from sign_batch_detached_v2, which produces
+    /// a core-native MJKSMAP or separate sidecars. A failure for one file is
+    /// returned on that item and does not prevent later files from being tried.
+    pub fn batch_sign_files_v2(
+        &mut self,
+        files: &[BatchSignFileInputV2],
+        ctx: &OpContext,
+    ) -> Result<Vec<BatchSignFileOutputV2>> {
+        if files.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        // Unlock once for the union of all selected signature-key families.
+        let mut required_keys = Vec::new();
+        for entry in files {
+            let algorithms = selected_algorithms(entry.options.algorithms.as_deref());
+            for key_id in required_key_ids(&algorithms)? {
+                if !required_keys.contains(&key_id) {
+                    required_keys.push(key_id);
+                }
+            }
+        }
+
+        let signed = self.with_signing_key_for_key_ids(
+            ctx.account_id.as_deref(),
+            true,
+            &required_keys,
+            |key| {
+                let mut outcomes = Vec::with_capacity(files.len());
+                for entry in files {
+                    let outcome = SignatureCore::sign_file(
+                        &entry.file,
+                        key,
+                        Some(&entry.options),
+                    )
+                    .and_then(|result| {
+                        let serialized = result.signature.serialize()?;
+                        Ok((result, serialized))
+                    })
+                    .map_err(|error| error.to_string());
+                    outcomes.push(outcome);
+                }
+                Ok(outcomes)
+            },
+        );
+        let (outcomes, signing_ctx) = self.report("batchSignFilesV2", signed)?;
+        let fingerprint = signing_ctx.fingerprint.clone();
+
+        let mut results = Vec::with_capacity(outcomes.len());
+        for (entry, outcome) in files.iter().zip(outcomes) {
+            match outcome {
+                Ok((signed, serialized)) => {
+                    if entry.save_history != Some(false) {
+                        let signature = signed.signature.to_json();
+                        let history_envelope = signing_ctx.identity.as_ref().map(|identity| {
+                            LogEnvelope {
+                                data: signed.blob.clone(),
+                                identity: identity.clone(),
+                            }
+                        });
+                        record_v2_sign_history(
+                            self,
+                            &signature,
+                            &fingerprint,
+                            ctx,
+                            signed.envelope.signatures.len(),
+                            false,
+                            history_envelope,
+                        )?;
+                    }
+                    results.push(BatchSignFileOutputV2 {
+                        blob: Some(signed.blob),
+                        signature: Some(signed.signature),
+                        serialized: Some(serialized),
+                        handler: Some(signed.handler),
+                        mime_type: Some(signed.mime_type),
+                        error: None,
+                    });
+                }
+                Err(error) => {
+                    self.emit_error(
+                        "batchSignFilesV2",
+                        &SignatureClientError::Invalid(error.clone()),
+                    );
+                    results.push(BatchSignFileOutputV2 {
+                        blob: None,
+                        signature: None,
+                        serialized: None,
+                        handler: None,
+                        mime_type: None,
+                        error: Some(error),
+                    });
+                }
+            }
+        }
+        Ok(results)
+    }
     /// Sign an in-memory batch as one V2 MJKSMAP or separate MJKSIG sidecars.
     pub fn sign_batch_detached_v2(
         &mut self,
