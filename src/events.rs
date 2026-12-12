@@ -10,8 +10,8 @@ use serde::Serialize;
 
 use crate::logs::{HistoryLog, UserActivityLog};
 use crate::signing::{SignEventPayload, VerifyResult};
-use serde_json::Value;
 use crate::stamps::StampMeta;
+use serde_json::Value;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
