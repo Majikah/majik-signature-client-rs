@@ -164,31 +164,15 @@ The direct `majik-key` dependency intentionally matches the version used by
 `MajikKey` and registry types from crates.io. These dependencies are no
 longer pinned to development Git revisions.
 
-### Temporary Majik File development dependency
+### Published Majik File compatibility
 
-The published `majik-file 1.2.0` manifest pins `jiff = "=1.0.3"`, while the
-updated key and signature crates require `jiff ^1.1.1`. That exact pin makes
-Cargo unable to resolve the unified 1.x dependency graph.
+This client consumes the published `majik-file 1.2.1` patch release. It
+relaxes the previous exact `jiff = "=1.0.3"` pin, allowing this client to
+resolve the same `jiff 1.x` dependency required by the current Majik Key and
+Majik Signature crates.
 
-For CI and integration development, this branch temporarily consumes the
-single-commit fix from
-[majik-file-rust PR #4](https://github.com/Majikah/majik-file-rust/pull/4)
-through a direct Git dependency. The change relaxes the exact `jiff` pin
-without changing the Majik File API.
-
-### Release readiness
-
-Before publishing this client:
-
-1. Merge [majik-file-rust PR #4](https://github.com/Majikah/majik-file-rust/pull/4).
-2. Publish the compatible `majik-file 1.2.1` patch release.
-3. Replace the temporary Git dependency with `majik-file = "1.2.1"`.
-4. Run the full CI matrix and verify the registry-only dependency graph with
-   `cargo package --locked` / `cargo publish --dry-run`.
-
-The crypto stack versions above are already published; the Majik File
-compatibility release is the remaining registry prerequisite. Do not publish
-this crate while the temporary Git dependency is present.
+The dependency graph now uses the published crates.io packages; no temporary
+Git patch or Git dependency is required.
 
 ## License
 
