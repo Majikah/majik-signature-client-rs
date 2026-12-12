@@ -189,15 +189,36 @@ impl SignatureClient {
             &required_keys,
             |key| Ok(SignatureCore::sign(content, key, options)?),
         );
-        let (record, _) = self.report("signV2", signed)?;
+        let (record, signing_ctx) = self.report("signV2", signed)?;
         let signature = record.to_json();
-        Ok(SignV2Result {
+        let result = SignV2Result {
+            signature: signature.clone(),
+            protocol_version: 2,
             signer_id: signature.signer_id.clone(),
             content_hash: signature.content_hash.clone(),
             timestamp: signature.timestamp.clone(),
             content_type: signature.content_type.clone(),
-            signature,
-        })
+        };
+
+        // Match the TypeScript client's algorithm-tagged history reference and
+        // preserve the full digest entry for lossless history exports.
+        let history_reference = format!(
+            "{}:{}",
+            result.content_hash.alg, result.content_hash.hash
+        );
+        let mut note = OpNote::new(&history_reference, HistoryType::Sign, ctx.source);
+        note.signer_count = Some(1);
+        note.digest_algorithm = Some(result.content_hash.alg.clone());
+        note.digest_entry = Some(result.content_hash.clone());
+        self.note_history(
+            Some(&signing_ctx.fingerprint),
+            note,
+            &result.content_hash.hash,
+            None,
+        );
+
+        self.emit(SigOnlyEvent::Sign(Box::new(SignEventPayload::from(&result))));
+        Ok(result)
     }
 
     /// Verify a V2 record with an independently trusted, algorithm-tagged signer.
