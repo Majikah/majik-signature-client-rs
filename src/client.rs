@@ -624,9 +624,9 @@ impl SignatureClient {
         color: Option<&str>,
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
-            Ok(c.update_group_meta(id, name, description, color)?
+            c.update_group_meta(id, name, description, color)?
                 .to_json()
-                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))
         })
     }
 
@@ -636,7 +636,7 @@ impl SignatureClient {
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
-            Ok(c.add_contact_to_group(group_id, contact_id)?
+            c.add_contact_to_group(group_id, contact_id)?
                 .to_json()
                 .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
         })
@@ -648,7 +648,7 @@ impl SignatureClient {
         contact_ids: &[String],
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
-            Ok(c.add_contacts_to_group(group_id, contact_ids)?
+            c.add_contacts_to_group(group_id, contact_ids)?
                 .to_json()
                 .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
         })
@@ -660,7 +660,7 @@ impl SignatureClient {
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
-            Ok(c.remove_contact_from_group(group_id, contact_id)?
+            c.remove_contact_from_group(group_id, contact_id)?
                 .to_json()
                 .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
         })
@@ -675,7 +675,7 @@ impl SignatureClient {
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
             c.move_contact_between_groups(contact_id, from_group_id, to_group_id)?;
-            Ok(c.get_group_or_err(to_group_id)?
+            c.get_group_or_err(to_group_id)?
                 .to_json()
                 .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
         })
@@ -686,7 +686,7 @@ impl SignatureClient {
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
-            Ok(c.add_to_favorites(contact_id)?
+            c.add_to_favorites(contact_id)?
                 .to_json()
                 .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
         })
@@ -697,7 +697,7 @@ impl SignatureClient {
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
-            Ok(c.remove_from_favorites(contact_id)?
+            c.remove_from_favorites(contact_id)?
                 .to_json()
                 .map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
         })
