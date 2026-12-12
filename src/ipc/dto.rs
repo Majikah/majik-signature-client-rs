@@ -3,8 +3,8 @@
 
 use crate::contacts;
 use crate::contacts::majik_contact::{
-    MajikContactMeta, PartialMajikContactGroupMeta, SerializedMajikContact,
-    SerializedMajikContactGroup, SerializedMajikContactV2,
+    MajikContactMeta, PartialMajikContactGroupMeta, SerializedMajikContactGroup,
+    SerializedMajikContactV2,
 };
 use jiff::Timestamp;
 use majik_signature::{
