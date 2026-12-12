@@ -223,19 +223,25 @@ pub fn set_majikah_status(
 ) -> Result<SerializedMajikContact> {
     c.with_contacts(|m| {
         let contact = m.set_majikah_status(id, status)?;
-        contact.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))
+        contact
+            .to_json()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
     })?
 }
 pub fn block_contact(c: &SignatureClient, id: &str) -> Result<SerializedMajikContact> {
     c.with_contacts(|m| {
         let contact = m.block_contact(id)?;
-        contact.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))
+        contact
+            .to_json()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
     })?
 }
 pub fn unblock_contact(c: &SignatureClient, id: &str) -> Result<SerializedMajikContact> {
     c.with_contacts(|m| {
         let contact = m.unblock_contact(id)?;
-        contact.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))
+        contact
+            .to_json()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
     })?
 }
 
