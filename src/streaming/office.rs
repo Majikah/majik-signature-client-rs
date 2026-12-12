@@ -987,7 +987,9 @@ mod tests {
         let workspace = TempWorkspace::create().unwrap();
         let mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
         let make_entry = |name: &str, bytes: &[u8], index: usize| {
-            let path = workspace.path().join(format!("duplicate-entry-{index}.bin"));
+            let path = workspace
+                .path()
+                .join(format!("duplicate-entry-{index}.bin"));
             fs::write(&path, bytes).unwrap();
             StagedEntry {
                 name: name.to_owned(),
