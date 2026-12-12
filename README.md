@@ -15,6 +15,48 @@ The client combines key-account lifecycle access (`keys()` / `keys_mut()`) with 
 
 ---
 
+## Versioned V2 signature operations
+
+The client provides an explicit V2-first API surface under the `v2` module and as suffixed methods on `SignatureClient`. These methods use the V2 core facade from `majik-signature 2.2.0`, preserve namespaced key identifiers and tagged hash values, and do not flatten signer records into the legacy Ed25519 / ML-DSA-only representation.
+
+The default V2 signing profile is **Ed25519 + ML-DSA-87**. Callers may select other registered signature algorithms through the V2 options. Only signing key families are accepted; KEM and key-agreement identifiers are not used as signature algorithms.
+
+```rust
+use majik_signature::{SignFileV2Options, SignOptionsV2};
+use majik_signature_client::{OpContext, SignatureClient};
+
+let mut client = SignatureClient::in_memory();
+
+// The account must already exist and be unlocked in the composed key client.
+let signed = client.sign_v2(
+    b"Content to sign",
+    Some(&SignOptionsV2::default()),
+    &OpContext::default(),
+)?;
+
+// File signing writes the V2 envelope using the core's format-aware handler.
+let file_options = SignFileV2Options::default();
+let signed_file = client.sign_file_v2(
+    b"file contents",
+    &file_options,
+    &OpContext::default(),
+)?;
+
+// Envelope inspection exposes V2 metadata but does not establish signer trust.
+let info = client.get_v2_envelope_info(
+    &signed_file.blob,
+    Some("text/plain"),
+    false,
+)?;
+let _ = (signed, info);
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+The V2 client surface includes algorithm-aware signer construction, content and file signing/verification, detached evidence, envelope/policy inspection, allowlists and signatory state, seals, revision-chain and signing-order verification, V2 MJKSMAP buffered and streaming operations, SignRoom session signing, and TSA token issuance/verification. V2 verification accepts trusted signer inputs explicitly; embedded keys alone are self-asserted and are not an identity trust decision.
+
+The unsuffixed signing/file methods in this migration branch remain the V1 compatibility surface so existing V1 workflows continue to compile. Use the explicit `*_v2` methods for new V2 workflows. Default unsuffixed API dispatch and complete behavioural parity with the TypeScript client remain migration work; this branch is not yet a claim of full parity or release readiness.
+
+---
 ## Bounded-memory file streaming
 
 The `streaming` module adds native-path APIs for large files. Unlike the existing `FileInput::load()` and byte-slice methods, these operations read and write fixed-size chunks and do not materialize the source document as a `Vec<u8>` or base64 payload. The default chunk is 1 MiB; callers can choose 64 KiB–64 MiB, supply an optional maximum input size, cancel between reads, and receive byte progress. Streaming buffer allocation uses fallible reservation and reports the stable `memoryAllocation` error kind so native integrations can downgrade and retry before output publication. By default, no arbitrary total file-size ceiling is imposed on streaming operations.
