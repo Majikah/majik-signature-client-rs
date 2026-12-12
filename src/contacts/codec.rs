@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
-use majik_contact::{MajikContact, MajikContactCard, MajikContactMeta, SerializedMajikContact};
+use majik_contact::{normalize_majik_contact_card, ContactPublicKeyEntry, MajikContact, MajikContactCardV2, MajikContactDataV2, MajikContactMeta};
 
 use super::error::{ContactManagerError, Result};
 
@@ -18,7 +18,9 @@ fn merr(msg: impl Into<String>) -> ContactManagerError {
 }
 
 pub fn card_to_json(contact: &MajikContact, pretty: bool) -> Result<String> {
-    let card = contact.to_contact_card();
+    // Majik Contact 1.0 emits the canonical versioned card and revalidates
+    // metadata at the serialization boundary.
+    let card = contact.to_contact_card()?;
     Ok(if pretty {
         serde_json::to_string_pretty(&card)?
     } else {
@@ -26,33 +28,39 @@ pub fn card_to_json(contact: &MajikContact, pretty: bool) -> Result<String> {
     })
 }
 
-/// Build a contact from a shared card. Only the label is imported as metadata.
-pub fn contact_from_card(card: MajikContactCard) -> Result<MajikContact> {
-    if card.id.is_empty()
-        || card.public_key.is_empty()
-        || card.fingerprint.is_empty()
-        || card.ml_key.is_empty()
-    {
-        return Err(merr("Invalid contact JSON"));
-    }
-    let serialized = SerializedMajikContact {
+/// Reconstruct a contact from a normalized V2 card. V1 cards are normalized
+/// before reaching this function, so imported identities use the same
+/// algorithm-indexed key representation as newly created contacts.
+pub fn contact_from_card(card: MajikContactCardV2) -> Result<MajikContact> {
+    let keys = card
+        .keys
+        .into_iter()
+        .map(|entry| {
+            let public_key = STANDARD
+                .decode(entry.public_key.as_bytes())
+                .map_err(|error| merr(format!("Invalid public key for {}: {error}", entry.id)))?;
+            Ok(ContactPublicKeyEntry {
+                id: entry.id,
+                public_key,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    Ok(MajikContact::new_v2(MajikContactDataV2 {
         id: card.id,
         fingerprint: card.fingerprint,
+        keys,
         meta: Some(MajikContactMeta {
             label: Some(card.label),
             ..Default::default()
         }),
-        public_key_base64: card.public_key,
-        ml_key: card.ml_key,
         majikah_registered: None,
-        ed_public_key_base64: card.ed_public_key_base64,
-        ml_dsa_public_key_base64: card.ml_dsa_public_key_base64,
-    };
-    Ok(MajikContact::from_json(serialized)?)
+    })?)
 }
 
 pub fn contact_from_card_json(json: &str) -> Result<MajikContact> {
-    let card: MajikContactCard = serde_json::from_str(json)?;
+    let value: serde_json::Value = serde_json::from_str(json)?;
+    let card = normalize_majik_contact_card(value)?;
     contact_from_card(card)
 }
 
