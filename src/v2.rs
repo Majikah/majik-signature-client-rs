@@ -22,7 +22,7 @@ use crate::client::SignatureClient;
 use crate::contacts::majik_contact::MajikContact;
 use crate::error::{Result, SignatureClientError};
 use crate::events::SigOnlyEvent;
-use crate::logs::{HistorySource, HistoryType, LogEnvelope};
+use crate::logs::{HistoryType, LogEnvelope};
 use crate::signing::{OpContext, OpNote, SignEventPayload};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
