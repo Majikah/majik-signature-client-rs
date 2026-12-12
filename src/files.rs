@@ -5,11 +5,11 @@ use jiff::Timestamp;
 use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
     CanSignResult, EmbedOptions, EnvelopeInfo, EnvelopeInput, ExpectedSigner,
-    FileChainVerification, MajikSignatureEnvelope, MajikSignatureError,
-    MajikSignerPublicKeys, MajikTimestamp, RevisionSetVerification, SealInfo, SealResult,
-    SessionFileSignOptions, SessionFileSignResult, SignAndEmbedOptions, SignAndEmbedResult,
-    SignDetachedOptions, SignDetachedResult, SignatoriesFilter, SignatoriesResult, SignatoryInfo,
-    VerificationResult, VerifyFileOptions, VerifyRevisionsOptions,
+    FileChainVerification, MajikSignatureEnvelope, MajikSignatureError, MajikSignerPublicKeys,
+    MajikTimestamp, RevisionSetVerification, SealInfo, SealResult, SessionFileSignOptions,
+    SessionFileSignResult, SignAndEmbedOptions, SignAndEmbedResult, SignDetachedOptions,
+    SignDetachedResult, SignatoriesFilter, SignatoriesResult, SignatoryInfo, VerificationResult,
+    VerifyFileOptions, VerifyRevisionsOptions,
 };
 
 use crate::client::SignatureClient;
