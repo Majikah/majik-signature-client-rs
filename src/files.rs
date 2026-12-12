@@ -302,7 +302,7 @@ impl SignatureClient {
             result,
             signer_label,
         };
-        self.emit(SigOnlyEvent::Verify(verified.clone()));
+        self.emit(SigOnlyEvent::Verify(verified.clone().into()));
         if let Some(hash) = verified
             .result
             .content_hash
