@@ -8,12 +8,12 @@
 use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
 use majik_signature::{
-    CanSignResultV2, EnvelopeInfoV2, ExpectedSignerV2, FileVerificationV2,
-    IntegrityResultV2, MajikSignature as SignatureCore, MajikSignatureRecordInput,
-    MajikSignatureRecordV2, MajikSignatureV2JSON, MultiSigEnvelopeV2JSON,
-    SealInfoV2, SignFileDetachedV2Result, SignFileV2Options, SignFileV2Result,
-    SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2, SignerKeyEntry,
-    VerificationOutput, VerificationResultV2, VerifyFileV2Options,
+    CanSignResultV2, EnvelopeInfoV2, ExpectedSignerV2, FileVerificationV2, IntegrityResultV2,
+    MajikSignature as SignatureCore, MajikSignatureRecordInput, MajikSignatureRecordV2,
+    MajikSignatureV2JSON, MultiSigEnvelopeV2JSON, SealInfoV2, SignFileDetachedV2Result,
+    SignFileV2Options, SignFileV2Result, SignOptionsV2, SignatoriesFilterV2,
+    SignatoriesResultV2, SignerKeyEntry, VerificationOutput, VerificationResultV2,
+    VerifyFileV2Options,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -51,9 +51,12 @@ pub struct SignV2Result {
 }
 
 fn selected_algorithms(algorithms: Option<&[String]>) -> Vec<String> {
-    algorithms
-        .map(|items| items.to_vec())
-        .unwrap_or_else(|| DEFAULT_V2_ALGORITHMS.iter().map(|item| (*item).to_string()).collect())
+    algorithms.map(|items| items.to_vec()).unwrap_or_else(|| {
+        DEFAULT_V2_ALGORITHMS
+            .iter()
+            .map(|item| (*item).to_string())
+            .collect()
+    })
 }
 
 fn required_key_ids(algorithms: &[String]) -> Result<Vec<KeyId>> {
@@ -102,7 +105,10 @@ impl SignatureClient {
         algorithms: Option<&[String]>,
     ) -> Result<ExpectedSignerV2> {
         let algorithms = selected_algorithms(algorithms);
-        Ok(SignatureCore::expected_signer_from_key_with_algorithms(key, &algorithms)?)
+        Ok(SignatureCore::expected_signer_from_key_with_algorithms(
+            key,
+            &algorithms,
+        )?)
     }
 
     /// Resolve the selected V2 public signing keys from one locally stored account.
@@ -188,10 +194,7 @@ impl SignatureClient {
 
     /// Parse a JSON record by its declared version. Malformed V2 records are
     /// never retried as V1.
-    pub fn parse_versioned_signature(
-        &self,
-        value: &Value,
-    ) -> Result<MajikSignatureRecordInput> {
+    pub fn parse_versioned_signature(&self, value: &Value) -> Result<MajikSignatureRecordInput> {
         Ok(SignatureCore::from_json_value(value)?)
     }
 
@@ -204,7 +207,12 @@ impl SignatureClient {
         expected_signer: &majik_signature::ExpectedSignerInput,
         now: Option<Timestamp>,
     ) -> Result<VerificationOutput> {
-        Ok(SignatureCore::verify(content, signature, expected_signer, now)?)
+        Ok(SignatureCore::verify(
+            content,
+            signature,
+            expected_signer,
+            now,
+        )?)
     }
 
     /// Sign a file and embed a V2 CBOR envelope. Format selection and optional
@@ -241,7 +249,8 @@ impl SignatureClient {
             &required_keys,
             |key| Ok(SignatureCore::sign_file_detached(file, key, Some(options))?),
         );
-        self.report("signFileDetachedV2", signed).map(|(result, _)| result)
+        self.report("signFileDetachedV2", signed)
+            .map(|(result, _)| result)
     }
 
     /// Verify an embedded V2 file. Supply trusted expected signers wherever
@@ -262,8 +271,10 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<Option<MultiSigEnvelopeV2JSON>> {
-        Ok(SignatureCore::extract_envelope(file, mime_type, force_fallback)?
-            .map(|(envelope, _, _)| envelope))
+        Ok(
+            SignatureCore::extract_envelope(file, mime_type, force_fallback)?
+                .map(|(envelope, _, _)| envelope),
+        )
     }
 
     /// Read V2 policy, algorithm, signer, revision and integrity metadata.
@@ -273,7 +284,11 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<Option<EnvelopeInfoV2>> {
-        Ok(SignatureCore::get_envelope_info(file, mime_type, force_fallback)?)
+        Ok(SignatureCore::get_envelope_info(
+            file,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Read the algorithm-aware V2 signer allowlist.
@@ -283,7 +298,11 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<Option<Vec<ExpectedSignerV2>>> {
-        Ok(SignatureCore::get_allowlist(file, mime_type, force_fallback)?)
+        Ok(SignatureCore::get_allowlist(
+            file,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Read signed and pending V2 signatory state while preserving key IDs.
@@ -294,7 +313,12 @@ impl SignatureClient {
         force_fallback: bool,
         filter: Option<SignatoriesFilterV2>,
     ) -> Result<Option<SignatoriesResultV2>> {
-        Ok(SignatureCore::get_signatories(file, mime_type, force_fallback, filter)?)
+        Ok(SignatureCore::get_signatories(
+            file,
+            mime_type,
+            force_fallback,
+            filter,
+        )?)
     }
 
     /// Check whether the supplied V2 signer is permitted by the envelope policy.
@@ -305,7 +329,12 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<CanSignResultV2> {
-        Ok(SignatureCore::can_sign(file, signer, mime_type, force_fallback)?)
+        Ok(SignatureCore::can_sign(
+            file,
+            signer,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Verify V2 envelope-seal integrity independently of signer verification.
@@ -325,7 +354,11 @@ impl SignatureClient {
         mime_type: Option<&str>,
         force_fallback: bool,
     ) -> Result<Option<SealInfoV2>> {
-        Ok(SignatureCore::get_seal_info(file, mime_type, force_fallback)?)
+        Ok(SignatureCore::get_seal_info(
+            file,
+            mime_type,
+            force_fallback,
+        )?)
     }
 
     /// Check V2 seal presence without treating presence as cryptographic integrity.
