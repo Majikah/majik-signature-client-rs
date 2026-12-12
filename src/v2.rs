@@ -400,3 +400,27 @@ impl SignatureClient {
         Ok(SignatureCore::is_sealed(file, mime_type, force_fallback)?)
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_v2_profile_selects_only_ed25519_and_ml_dsa() {
+        let algorithms = selected_algorithms(None);
+        assert_eq!(
+            algorithms,
+            vec!["classic:ed25519".to_string(), "pq:ml-dsa-87".to_string()]
+        );
+
+        let key_ids = required_key_ids(&algorithms).expect("default algorithms are registered");
+        assert_eq!(key_ids, vec![KeyId::Ed25519, KeyId::MlDsa87]);
+    }
+
+    #[test]
+    fn v2_profile_rejects_empty_or_unregistered_algorithms() {
+        assert!(required_key_ids(&[]).is_err());
+        assert!(required_key_ids(&["not-a-registered-algorithm".to_string()]).is_err());
+    }
+}
