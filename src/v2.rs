@@ -22,7 +22,7 @@ use crate::client::SignatureClient;
 use crate::contacts::majik_contact::MajikContact;
 use crate::error::{Result, SignatureClientError};
 use crate::events::SigOnlyEvent;
-use crate::logs::{HistorySource, HistoryType};
+use crate::logs::{HistorySource, HistoryType, LogEnvelope};
 use crate::signing::{OpContext, OpNote, SignEventPayload};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
@@ -114,6 +114,30 @@ fn contact_expected_signer(
     })
 }
 
+fn record_v2_sign_history(
+    client: &mut SignatureClient,
+    signature: &MajikSignatureV2JSON,
+    fingerprint: &str,
+    context: &OpContext,
+    signer_count: usize,
+    detached: bool,
+    envelope: Option<LogEnvelope>,
+) -> Result<()> {
+    let signer_count = u32::try_from(signer_count).map_err(|_| {
+        SignatureClientError::Invalid("V2 signer count exceeds the history format limit.".into())
+    })?;
+    let hash = &signature.content_hash;
+    let history_reference = format!("{}:{}", hash.alg, hash.hash);
+    let mut note = OpNote::new(&history_reference, HistoryType::Sign, context.source);
+    note.signer_count = Some(signer_count);
+    note.detached = detached;
+    note.tsa = signature.tsa.is_some();
+    note.digest_algorithm = Some(hash.alg.clone());
+    note.digest_entry = Some(hash.clone());
+    client.note_history(Some(fingerprint), note, &hash.hash, envelope);
+    Ok(())
+}
+
 impl SignatureClient {
     /// Derive a V2 trusted-signer descriptor from a caller-held Majik Key.
     ///
@@ -200,19 +224,15 @@ impl SignatureClient {
             content_type: signature.content_type.clone(),
         };
 
-        // Match the TypeScript client's algorithm-tagged history reference and
-        // preserve the full digest entry for lossless history exports.
-        let history_reference = format!("{}:{}", result.content_hash.alg, result.content_hash.hash);
-        let mut note = OpNote::new(&history_reference, HistoryType::Sign, ctx.source);
-        note.signer_count = Some(1);
-        note.digest_algorithm = Some(result.content_hash.alg.clone());
-        note.digest_entry = Some(result.content_hash.clone());
-        self.note_history(
-            Some(&signing_ctx.fingerprint),
-            note,
-            &result.content_hash.hash,
+        record_v2_sign_history(
+            self,
+            &result.signature,
+            &signing_ctx.fingerprint,
+            ctx,
+            1,
+            false,
             None,
-        );
+        )?;
 
         self.emit(SigOnlyEvent::Sign(Box::new(SignEventPayload::from(
             &result,
@@ -270,7 +290,22 @@ impl SignatureClient {
             &required_keys,
             |key| Ok(SignatureCore::sign_file(file, key, Some(options))?),
         );
-        self.report("signFileV2", signed).map(|(result, _)| result)
+        let (result, signing_ctx) = self.report("signFileV2", signed)?;
+        let signature = result.signature.to_json();
+        let envelope = signing_ctx.identity.map(|identity| LogEnvelope {
+            data: result.blob.clone(),
+            identity,
+        });
+        record_v2_sign_history(
+            self,
+            &signature,
+            &signing_ctx.fingerprint,
+            ctx,
+            result.envelope.signatures.len(),
+            false,
+            envelope,
+        )?;
+        Ok(result)
     }
 
     /// Create a detached V2 MJKSIG sidecar without mutating the source file.
@@ -288,8 +323,22 @@ impl SignatureClient {
             &required_keys,
             |key| Ok(SignatureCore::sign_file_detached(file, key, Some(options))?),
         );
-        self.report("signFileDetachedV2", signed)
-            .map(|(result, _)| result)
+        let (result, signing_ctx) = self.report("signFileDetachedV2", signed)?;
+        let signature = result.signature.to_json();
+        let envelope = signing_ctx.identity.map(|identity| LogEnvelope {
+            data: result.mjksig.clone(),
+            identity,
+        });
+        record_v2_sign_history(
+            self,
+            &signature,
+            &signing_ctx.fingerprint,
+            ctx,
+            result.envelope.signatures.len(),
+            true,
+            envelope,
+        )?;
+        Ok(result)
     }
 
     /// Verify detached V2 evidence against independently trusted signers.
