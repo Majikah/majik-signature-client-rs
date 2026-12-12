@@ -2,6 +2,7 @@
 //! allowlists, signatories, seals and envelope queries.
 
 use jiff::Timestamp;
+use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
     CanSignResult, EmbedOptions, EnvelopeInfo, EnvelopeInput, ExpectedSigner,
     FileChainVerification, MajikSignatureEnvelope, MajikSignatureError,
@@ -10,7 +11,6 @@ use majik_signature::{
     SignDetachedOptions, SignDetachedResult, SignatoriesFilter, SignatoriesResult, SignatoryInfo,
     VerificationResult, VerifyFileOptions, VerifyRevisionsOptions,
 };
-use majik_signature::protocol::v1::signature::MajikSignature;
 
 use crate::client::SignatureClient;
 use crate::error::{Result, SignatureClientError};
