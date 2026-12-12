@@ -573,8 +573,11 @@ impl GroupManager {
 
     // ── Serialization ────────────────────────────────────────────────────────
 
-    pub fn to_json(&self) -> Vec<SerializedMajikContactGroup> {
-        self.groups.values().map(|g| g.to_json()).collect()
+    pub fn to_json(&self) -> Result<Vec<SerializedMajikContactGroup>> {
+        self.groups
+            .values()
+            .map(|group| group.to_json().map_err(|error| gerr(error.to_string())))
+            .collect()
     }
 
     /// Replace all custom groups with `data`; system groups are kept and their membership is
