@@ -399,6 +399,360 @@ impl SignatureClient {
     ) -> Result<bool> {
         Ok(SignatureCore::is_sealed(file, mime_type, force_fallback)?)
     }
+
+    /// Read the V2 issuer record while preserving algorithm-indexed public keys.
+    pub fn get_v2_issuer(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<Option<majik_signature::protocol::v2::types::SignatoryInfoV2>> {
+        Ok(SignatureCore::get_issuer(file, mime_type, force_fallback)?)
+    }
+
+    /// Check V2 envelope multisignature or allowlist policy state.
+    pub fn is_v2_multi_sig(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<bool> {
+        Ok(SignatureCore::is_multi_sig(file, mime_type, force_fallback)?)
+    }
+
+    /// Detect whether the file contains a V2 signature envelope.
+    pub fn has_v2_signature(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<bool> {
+        Ok(SignatureCore::has_signature(file, mime_type, force_fallback)?)
+    }
+
+    /// Detect a V2-signed file. This checks presence, not trust or validity.
+    pub fn is_v2_signed(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<bool> {
+        Ok(SignatureCore::is_signed(file, mime_type, force_fallback)?)
+    }
+
+    /// Verify the embedded V2 file-revision chain.
+    pub fn verify_v2_file_chain(
+        &self,
+        file: &[u8],
+        options: Option<&VerifyFileV2Options>,
+    ) -> Result<majik_signature::protocol::v2::types::FileChainVerificationV2> {
+        Ok(SignatureCore::verify_file_chain(file, options)?)
+    }
+
+    /// Verify a detached V2 file-revision chain.
+    pub fn verify_v2_detached_chain(
+        &self,
+        file: &[u8],
+        envelope: &EnvelopeInputV2,
+        options: Option<&VerifyFileV2Options>,
+    ) -> Result<majik_signature::protocol::v2::types::FileChainVerificationV2> {
+        Ok(SignatureCore::verify_detached_chain(file, envelope, options)?)
+    }
+
+    /// Verify an archive of prior file revisions against an embedded V2 chain.
+    pub fn verify_v2_file_revisions(
+        &self,
+        final_file: &[u8],
+        revisions: &[&[u8]],
+        options: Option<&majik_signature::protocol::v2::embed::VerifyFileRevisionsV2Options>,
+    ) -> Result<majik_signature::protocol::v2::types::RevisionSetVerificationV2> {
+        Ok(SignatureCore::verify_file_revisions(final_file, revisions, options)?)
+    }
+
+    /// Verify an archive of prior file revisions against detached V2 evidence.
+    pub fn verify_v2_detached_revisions(
+        &self,
+        final_file: &[u8],
+        revisions: &[&[u8]],
+        envelope: &EnvelopeInputV2,
+        options: Option<&majik_signature::protocol::v2::embed::VerifyFileRevisionsV2Options>,
+    ) -> Result<majik_signature::protocol::v2::types::RevisionSetVerificationV2> {
+        Ok(SignatureCore::verify_detached_revisions(
+            final_file,
+            revisions,
+            envelope,
+            options,
+        )?)
+    }
+
+    /// Verify chronological signing order for an embedded V2 file.
+    pub fn verify_v2_file_order(
+        &self,
+        file: &[u8],
+        expected_order: &[ExpectedSignerV2],
+        options: Option<&majik_signature::protocol::v2::embed::VerifyFileOrderV2Options>,
+    ) -> Result<majik_signature::protocol::v2::types::SignatureOrderResultV2> {
+        Ok(SignatureCore::verify_file_order(file, expected_order, options)?)
+    }
+
+    /// Verify chronological signing order for detached V2 evidence.
+    pub fn verify_v2_detached_order(
+        &self,
+        file: &[u8],
+        envelope: &EnvelopeInputV2,
+        expected_order: &[ExpectedSignerV2],
+        options: Option<&majik_signature::protocol::v2::embed::VerifyFileOrderV2Options>,
+    ) -> Result<majik_signature::protocol::v2::types::SignatureOrderResultV2> {
+        Ok(SignatureCore::verify_detached_order(
+            file,
+            envelope,
+            expected_order,
+            options,
+        )?)
+    }
+
+    /// Seal an existing V2 envelope. The caller supplies the sealer identifier;
+    /// sealing records envelope integrity and does not create a signer record.
+    pub fn seal_v2_file(
+        &self,
+        file: &[u8],
+        sealed_by: &str,
+        timestamp: Option<&str>,
+        mime_type: Option<&str>,
+        force_fallback: bool,
+        hash_algorithm: Option<majik_signature::HashAlgorithmId>,
+    ) -> Result<SealV2Result> {
+        let (blob, envelope, handler, mime_type) = SignatureCore::seal_file(
+            file,
+            sealed_by,
+            timestamp,
+            mime_type,
+            force_fallback,
+            hash_algorithm,
+        )?;
+        Ok(SealV2Result {
+            blob,
+            envelope,
+            handler,
+            mime_type,
+        })
+    }
+
+    /// Check whether a V2 envelope may be externally anchored.
+    pub fn can_anchor_v2_file(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<CanSignResultV2> {
+        Ok(SignatureCore::can_anchor(file, mime_type, force_fallback)?)
+    }
+
+    /// Register a previously confirmed external chain anchor in a V2 envelope.
+    pub fn register_v2_chain_anchor(
+        &self,
+        file: &[u8],
+        anchor: majik_signature::ChainAnchorV2,
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<(Vec<u8>, String, String)> {
+        Ok(SignatureCore::register_chain_anchor(
+            file,
+            anchor,
+            mime_type,
+            force_fallback,
+        )?)
+    }
+
+    /// Read external chain-anchor metadata from a V2 envelope.
+    pub fn get_v2_chain_anchors(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<Vec<majik_signature::ChainAnchorV2>> {
+        Ok(SignatureCore::get_chain_anchors(file, mime_type, force_fallback)?)
+    }
+
+    /// Extract typed V2 signature records from a signed file.
+    pub fn extract_v2_signatures(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<Vec<MajikSignatureRecordV2>> {
+        Ok(SignatureCore::extract_from(file, mime_type, force_fallback)?)
+    }
+
+    /// Strip V2 signature metadata from a file while preserving its payload.
+    pub fn strip_v2_signature(
+        &self,
+        file: &[u8],
+        mime_type: Option<&str>,
+        force_fallback: bool,
+    ) -> Result<Vec<u8>> {
+        Ok(SignatureCore::strip_from(file, mime_type, force_fallback)?)
+    }
+
+    /// Build the canonical on-chain memo for a V2 seal commitment.
+    pub fn build_v2_chain_anchor_memo(
+        &self,
+        seal_hash: &majik_signature::MajikHashJSON,
+    ) -> Result<String> {
+        Ok(SignatureCore::build_chain_anchor_memo(seal_hash)?)
+    }
+
+    /// List registered file-format handlers available to the V2 embed layer.
+    pub fn v2_file_handlers(&self) -> Vec<String> {
+        SignatureCore::list_handlers()
+    }
+
+    /// Sign an in-memory batch as one V2 MJKSMAP or separate MJKSIG sidecars.
+    pub fn sign_batch_detached_v2(
+        &mut self,
+        files: &[majik_signature::BatchFileInputV2],
+        options: Option<&majik_signature::BatchSignOptionsV2>,
+        ctx: &OpContext,
+    ) -> Result<majik_signature::BatchSignResultV2> {
+        let algorithms = selected_algorithms(
+            options.and_then(|value| value.algorithms.as_deref()),
+        );
+        let required_keys = required_key_ids(&algorithms)?;
+        let signed = self.with_signing_key_for_key_ids(
+            ctx.account_id.as_deref(),
+            false,
+            &required_keys,
+            |key| Ok(SignatureCore::sign_batch_detached(files, key, options)?),
+        );
+        self.report("signBatchDetachedV2", signed)
+            .map(|(result, _)| result)
+    }
+
+    /// Sign pathless reader inputs into a V2 batch without materializing the sources.
+    pub fn sign_batch_detached_v2_stream(
+        &mut self,
+        files: &mut [majik_signature::StreamingBatchFileInputV2<'_>],
+        options: Option<&majik_signature::BatchSignOptionsV2>,
+        streaming: &mut majik_signature::BatchStreamingOptionsV2<'_>,
+        ctx: &OpContext,
+    ) -> Result<majik_signature::BatchSignResultV2> {
+        let algorithms = selected_algorithms(
+            options.and_then(|value| value.algorithms.as_deref()),
+        );
+        let required_keys = required_key_ids(&algorithms)?;
+        let signed = self.with_signing_key_for_key_ids(
+            ctx.account_id.as_deref(),
+            false,
+            &required_keys,
+            |key| {
+                Ok(SignatureCore::sign_batch_detached_stream(
+                    files,
+                    key,
+                    options,
+                    streaming,
+                )?)
+            },
+        );
+        self.report("signBatchDetachedV2Stream", signed)
+            .map(|(result, _)| result)
+    }
+
+    /// Verify buffered files against an algorithm-aware V2 MJKSMAP.
+    pub fn verify_files_from_v2_mjksmap(
+        &self,
+        map: &majik_signature::protocol::v2::mjksmap::MajikSignatureMapV2,
+        files: &[majik_signature::BatchVerifyInputV2],
+        options: Option<&majik_signature::BatchVerifyOptionsV2>,
+    ) -> Result<Vec<majik_signature::FileVerifyResultV2>> {
+        Ok(SignatureCore::verify_files_from_mjksmap(map, files, options)?)
+    }
+
+    /// Verify reader inputs against a V2 MJKSMAP with bounded memory.
+    pub fn verify_files_from_v2_mjksmap_stream(
+        &self,
+        map: &majik_signature::protocol::v2::mjksmap::MajikSignatureMapV2,
+        files: &mut [majik_signature::StreamingBatchVerifyInputV2<'_>],
+        options: Option<&majik_signature::BatchStreamingVerifyOptionsV2>,
+        streaming: &mut majik_signature::BatchStreamingOptionsV2<'_>,
+    ) -> Result<Vec<majik_signature::FileVerifyResultV2>> {
+        Ok(SignatureCore::verify_files_from_mjksmap_stream(
+            map,
+            files,
+            options,
+            streaming,
+        )?)
+    }
+
+    /// Summarize V2 MJKSMAP verification outcomes.
+    pub fn summarize_v2_batch_verification(
+        &self,
+        results: &[majik_signature::FileVerifyResultV2],
+    ) -> majik_signature::BatchVerifySummaryV2 {
+        SignatureCore::summarize_batch_verification(results)
+    }
+
+    /// Sign a detached V2 SignRoom file using the selected participant key profile.
+    pub fn sign_session_file_v2(
+        &mut self,
+        file: &[u8],
+        options: &majik_signature::SessionFileSignOptionsV2,
+        ctx: &OpContext,
+    ) -> Result<majik_signature::SessionFileSignResultV2> {
+        let algorithms = selected_algorithms(options.algorithms.as_deref());
+        let required_keys = required_key_ids(&algorithms)?;
+        let signed = self.with_signing_key_for_key_ids(
+            ctx.account_id.as_deref(),
+            false,
+            &required_keys,
+            |key| Ok(SignatureCore::sign_session_file(file, key, options)?),
+        );
+        self.report("signSessionFileV2", signed)
+            .map(|(result, _)| result)
+    }
+
+    /// Verify detached V2 SignRoom evidence against trusted keys and authoritative contexts.
+    pub fn verify_session_file_v2(
+        &self,
+        file: &[u8],
+        envelope: &EnvelopeInputV2,
+        options: &majik_signature::SessionFileVerifyOptionsV2,
+    ) -> Result<majik_signature::SessionFileVerificationResultV2> {
+        Ok(SignatureCore::verify_session_file(file, envelope, options)?)
+    }
+
+    /// Issue a V2 timestamp token using a selected TSA signing-key profile.
+    pub fn sign_tsa_v2(
+        &self,
+        request: &majik_signature::MajikTsaRequestV2,
+        tsa: majik_signature::TsaIdentityV2,
+        options: Option<&majik_signature::SignTsaOptionsV2>,
+    ) -> Result<majik_signature::MajikTimestampV2> {
+        let algorithms = selected_algorithms(
+            options.and_then(|value| value.algorithms.as_deref()),
+        );
+        let required_keys = required_key_ids(&algorithms)?;
+        let id = self.resolve_account_id(None)?;
+        let key = self.keys.key_manager().get(&id).ok_or_else(|| {
+            SignatureClientError::Invalid(format!("Account not found in keystore: \"{id}\""))
+        })?;
+        if !key.has_keys(&required_keys) {
+            return Err(SignatureClientError::Invalid(
+                "This account does not contain all signing keys required by the selected TSA algorithms."
+                    .into(),
+            ));
+        }
+        Ok(SignatureCore::sign_tsa(request, key, tsa, options)?)
+    }
+
+    /// Verify a V2 TSA token, optionally against an independently trusted TSA signer.
+    pub fn verify_tsa_v2(
+        &self,
+        signature: &MajikSignatureRecordV2,
+        trusted_tsa_signer: Option<&ExpectedSignerV2>,
+    ) -> Result<majik_signature::TsaVerificationResultV2> {
+        Ok(SignatureCore::verify_tsa(signature, trusted_tsa_signer)?)
+    }
+
 }
 
 #[cfg(test)]
