@@ -11,8 +11,8 @@ use majik_file::MajikFileIdentity;
 use majik_key::{KeyId, MajikKey};
 use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
-    base64_to_bytes, ExpectedSigner, MajikSignatureJSON, MajikSignerPublicKeys, SignOptions,
-    VerificationResult,
+    base64_to_bytes, ExpectedSigner, MajikHashJSON, MajikSignatureJSON, MajikSignatureV2JSON,
+    MajikSignerPublicKeys, SignOptions, VerificationResult,
 };
 use serde::Serialize;
 
@@ -194,6 +194,8 @@ pub(crate) struct OpNote<'a> {
     pub tsa: bool,
     pub signer_count: Option<u32>,
     pub valid: Option<bool>,
+    pub digest_algorithm: Option<String>,
+    pub digest_entry: Option<MajikHashJSON>,
 }
 
 impl<'a> OpNote<'a> {
@@ -212,6 +214,8 @@ impl<'a> OpNote<'a> {
             tsa: false,
             signer_count: None,
             valid: None,
+            digest_algorithm: None,
+            digest_entry: None,
         }
     }
 }
@@ -386,6 +390,8 @@ impl SignatureClient {
             note.source,
             SignatureOperation {
                 digest: digest.to_string(),
+                digest_algorithm: note.digest_algorithm.clone(),
+                digest_entry: note.digest_entry.clone(),
                 detached: note.detached,
                 sealed: note.sealed,
                 tsa: note.tsa,
