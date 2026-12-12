@@ -6,7 +6,10 @@ use std::io::{Read, Write};
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
-use majik_contact::{normalize_majik_contact_card, ContactPublicKeyEntry, MajikContact, MajikContactCardV2, MajikContactDataV2, MajikContactMeta};
+use majik_contact::{
+    normalize_majik_contact_card, ContactPublicKeyEntry, MajikContact, MajikContactCardV2,
+    MajikContactDataV2, MajikContactMeta,
+};
 
 use super::error::{ContactManagerError, Result};
 
