@@ -7,14 +7,14 @@
 
 use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
+use majik_signature::protocol::v2::types::{IntegrityResultV2, MultiSigEnvelopeV2JSON};
 use majik_signature::{
     CanSignResultV2, EnvelopeInfoV2, EnvelopeInputV2, ExpectedSignerV2, FileVerificationV2,
     MajikSignature as SignatureCore, MajikSignatureRecordInput, MajikSignatureRecordV2,
-    MajikSignatureV2JSON, SealInfoV2, SignFileDetachedV2Result,
-    SignFileV2Options, SignFileV2Result, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2,
-    SignerKeyEntry, VerificationOutput, VerificationResultV2, VerifyFileV2Options,
+    MajikSignatureV2JSON, SealInfoV2, SignFileDetachedV2Result, SignFileV2Options,
+    SignFileV2Result, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2, SignerKeyEntry,
+    VerificationOutput, VerificationResultV2, VerifyFileV2Options,
 };
-use majik_signature::protocol::v2::types::{IntegrityResultV2, MultiSigEnvelopeV2JSON};
 use serde::Serialize;
 use serde_json::Value;
 
