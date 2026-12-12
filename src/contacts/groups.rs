@@ -269,13 +269,13 @@ impl GroupManager {
             group.update_name(n)?;
         }
         if let Some(d) = description {
-            group.update_description(d);
+            group.update_description(d)?;
         }
         let color = color
             .filter(|c| !c.is_empty())
             .map(str::to_string)
             .or_else(|| group.meta.color.clone());
-        group.set_color(color.as_deref());
+        group.set_color(color.as_deref())?;
         self.get_ref(id)
     }
 
