@@ -84,6 +84,27 @@ mod tests {
     use crate::v2::SignV2Result;
     use majik_signature::{MajikHashJSON, MajikSignatureV2JSON};
 
+
+    #[test]
+    fn v2_verify_event_keeps_the_verify_wire_name_and_unwrapped_payload() {
+        let payload = serde_json::json!({
+            "valid": false,
+            "results": [],
+            "tsaResults": [],
+            "policyIntegrity": { "valid": true },
+            "versionChainIntegrity": { "valid": true },
+            "sealIntegrity": { "valid": true },
+            "reason": "session context missing"
+        });
+        let event = SigOnlyEvent::Verify(VerifyEventPayload::V2(payload.clone()));
+        let json = serde_json::to_value(event).unwrap();
+
+        assert_eq!(json["type"], "verify");
+        assert_eq!(json["payload"]["valid"], false);
+        assert_eq!(json["payload"]["reason"], "session context missing");
+        assert_eq!(json["payload"]["results"].as_array().unwrap().len(), 0);
+    }
+
     #[test]
     fn v2_sign_event_keeps_the_sign_wire_name_and_unwrapped_record() {
         let content_hash = MajikHashJSON {
