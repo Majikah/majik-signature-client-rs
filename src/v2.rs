@@ -262,7 +262,9 @@ impl SignatureClient {
         envelope: &EnvelopeInputV2,
         options: Option<&VerifyFileV2Options>,
     ) -> Result<FileVerificationV2> {
-        Ok(SignatureCore::verify_file_detached(file, envelope, options)?)
+        Ok(SignatureCore::verify_file_detached(
+            file, envelope, options,
+        )?)
     }
 
     /// Verify an embedded V2 file. Supply trusted expected signers wherever
