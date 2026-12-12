@@ -38,6 +38,19 @@ pub enum SignerRefV2<'a> {
     Contact(&'a str),
 }
 
+/// Result returned when applying an algorithm-agile V2 envelope seal.
+#[derive(Debug, Clone)]
+pub struct SealV2Result {
+    /// File bytes with the updated embedded envelope.
+    pub blob: Vec<u8>,
+    /// Updated logical V2 envelope.
+    pub envelope: MultiSigEnvelopeV2JSON,
+    /// File-format handler used for embedding.
+    pub handler: String,
+    /// Resolved MIME type.
+    pub mime_type: String,
+}
+
 /// Result of signing content using the current V2 protocol.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -655,9 +668,7 @@ impl SignatureClient {
         streaming: &mut majik_signature::BatchStreamingOptionsV2<'_>,
         ctx: &OpContext,
     ) -> Result<majik_signature::BatchSignResultV2> {
-        let algorithms = selected_algorithms(
-            options.and_then(|value| value.algorithms.as_deref()),
-        );
+        let algorithms = selected_algorithms(options.and_then(|value| value.algorithms.as_deref()));
         let required_keys = required_key_ids(&algorithms)?;
         let signed = self.with_signing_key_for_key_ids(
             ctx.account_id.as_deref(),
@@ -710,7 +721,7 @@ impl SignatureClient {
     pub fn sign_session_file_v2(
         &mut self,
         file: &[u8],
-        options: &majik_signature::SessionFileSignOptionsV2,
+        options: &majik_signature::protocol::v2::types::SessionFileSignOptionsV2,
         ctx: &OpContext,
     ) -> Result<majik_signature::SessionFileSignResultV2> {
         let algorithms = selected_algorithms(options.algorithms.as_deref());
@@ -730,19 +741,19 @@ impl SignatureClient {
         &self,
         file: &[u8],
         envelope: &EnvelopeInputV2,
-        options: &majik_signature::SessionFileVerifyOptionsV2,
-    ) -> Result<majik_signature::SessionFileVerificationResultV2> {
+        options: &majik_signature::protocol::v2::types::SessionFileVerifyOptionsV2,
+    ) -> Result<majik_signature::protocol::v2::types::SessionFileVerificationResultV2> {
         Ok(SignatureCore::verify_session_file(file, envelope, options)?)
     }
 
     /// Issue a V2 timestamp token using a selected TSA signing-key profile.
     pub fn sign_tsa_v2(
         &mut self,
-        request: &majik_signature::MajikTsaRequestV2,
-        tsa: majik_signature::TsaIdentityV2,
-        options: Option<&majik_signature::SignTsaOptionsV2>,
+        request: &majik_signature::protocol::v2::types::MajikTsaRequestV2,
+        tsa: majik_signature::protocol::v2::types::TsaIdentityV2,
+        options: Option<&majik_signature::protocol::v2::types::SignTsaOptionsV2>,
         ctx: &OpContext,
-    ) -> Result<majik_signature::MajikTimestampV2> {
+    ) -> Result<majik_signature::protocol::v2::types::MajikTimestampV2> {
         let algorithms = selected_algorithms(options.and_then(|value| value.algorithms.as_deref()));
         let required_keys = required_key_ids(&algorithms)?;
         let signed = self.with_signing_key_for_key_ids(
@@ -759,7 +770,7 @@ impl SignatureClient {
         &self,
         signature: &MajikSignatureRecordV2,
         trusted_tsa_signer: Option<&ExpectedSignerV2>,
-    ) -> Result<majik_signature::TsaVerificationResultV2> {
+    ) -> Result<majik_signature::protocol::v2::types::TsaVerificationResultV2> {
         Ok(SignatureCore::verify_tsa(signature, trusted_tsa_signer)?)
     }
 }
