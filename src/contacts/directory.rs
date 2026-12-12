@@ -13,7 +13,10 @@
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
-use majik_contact::{MajikApiResponse, MajikContact, MajikContactMeta, SerializedMajikContactV2 as SerializedMajikContact};
+use majik_contact::{
+    MajikApiResponse, MajikContact, MajikContactMeta,
+    SerializedMajikContactV2 as SerializedMajikContact,
+};
 use serde::Serialize;
 
 use super::error::{ContactManagerError, Result};
