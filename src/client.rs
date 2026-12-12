@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::contacts::majik_contact::{
     MajikApiResponse, MajikContact, MajikContactGroup, MajikContactMeta,
-    PartialMajikContactGroupMeta, SerializedMajikContactGroup, SYSTEM_GROUP_ID_FAVORITES,
+    PartialMajikContactGroupMeta, SerializedMajikContactV2 as SerializedMajikContact, SerializedMajikContactGroup, SYSTEM_GROUP_ID_FAVORITES,
 };
 use crate::contacts::{self, codec, ContactManager};
 use majik_key_client::{
@@ -469,7 +469,7 @@ impl SignatureClient {
                 "Invalid contact -- missing required fields".into(),
             ));
         }
-        let json = contact.to_json();
+        let json = contact.to_json()?;
         {
             let mut contacts = self.shared.lock_contacts()?;
             contacts.add_contact(contact)?;
@@ -523,7 +523,7 @@ impl SignatureClient {
     fn insert_imported(
         &self,
         contact: MajikContact,
-    ) -> Result<contacts::majik_contact::SerializedMajikContact> {
+    ) -> Result<contacts::majik_contact::SerializedMajikContactV2> {
         let json = contact.to_json();
         let mut contacts = self.shared.lock_contacts()?;
         contacts.add_contact(contact)?;
@@ -532,7 +532,7 @@ impl SignatureClient {
 
     fn finish_import(
         &self,
-        outcome: Result<contacts::majik_contact::SerializedMajikContact>,
+        outcome: Result<contacts::majik_contact::SerializedMajikContactV2>,
     ) -> MajikApiResponse {
         match outcome {
             Ok(json) => {
@@ -575,7 +575,7 @@ impl SignatureClient {
         let json = {
             let mut contacts = self.shared.lock_contacts()?;
             let group = contacts.create_group(id, name, meta, initial_member_ids)?;
-            group.to_json()
+            group.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?
         };
         self.emit(SigOnlyEvent::NewContactGroup(json.clone()));
         Ok(json)
@@ -585,7 +585,7 @@ impl SignatureClient {
         let json = {
             let mut contacts = self.shared.lock_contacts()?;
             let added = contacts.add_group(group)?;
-            added.to_json()
+            added.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?
         };
         self.emit(SigOnlyEvent::NewContactGroup(json.clone()));
         Ok(json)
@@ -594,7 +594,7 @@ impl SignatureClient {
     pub fn remove_group(&mut self, id: &str) -> Result<MajikApiResponse> {
         let (before, result) = {
             let mut contacts = self.shared.lock_contacts()?;
-            let before = contacts.get_group(id).map(|g| g.to_json());
+            let before = contacts.get_group(id).map(|g| g.to_json()).transpose().map_err(|error| SignatureClientError::Invalid(error.to_string()))?;
             let result = contacts.remove_group(id)?;
             (before, result)
         };
@@ -611,7 +611,7 @@ impl SignatureClient {
         description: Option<&str>,
         color: Option<&str>,
     ) -> Result<SerializedMajikContactGroup> {
-        self.group_change(|c| Ok(c.update_group_meta(id, name, description, color)?.to_json()))
+        self.group_change(|c| Ok(c.update_group_meta(id, name, description, color)?.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?))
     }
 
     pub fn add_contact_to_group(
@@ -619,7 +619,7 @@ impl SignatureClient {
         group_id: &str,
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
-        self.group_change(|c| Ok(c.add_contact_to_group(group_id, contact_id)?.to_json()))
+        self.group_change(|c| Ok(c.add_contact_to_group(group_id, contact_id)?.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?))
     }
 
     pub fn add_contacts_to_group(
@@ -627,7 +627,7 @@ impl SignatureClient {
         group_id: &str,
         contact_ids: &[String],
     ) -> Result<SerializedMajikContactGroup> {
-        self.group_change(|c| Ok(c.add_contacts_to_group(group_id, contact_ids)?.to_json()))
+        self.group_change(|c| Ok(c.add_contacts_to_group(group_id, contact_ids)?.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?))
     }
 
     pub fn remove_contact_from_group(
@@ -635,7 +635,7 @@ impl SignatureClient {
         group_id: &str,
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
-        self.group_change(|c| Ok(c.remove_contact_from_group(group_id, contact_id)?.to_json()))
+        self.group_change(|c| Ok(c.remove_contact_from_group(group_id, contact_id)?.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?))
     }
 
     /// Emits `contact-group-change` for the destination group.
@@ -647,7 +647,7 @@ impl SignatureClient {
     ) -> Result<SerializedMajikContactGroup> {
         self.group_change(|c| {
             c.move_contact_between_groups(contact_id, from_group_id, to_group_id)?;
-            Ok(c.get_group_or_err(to_group_id)?.to_json())
+            Ok(c.get_group_or_err(to_group_id)?.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?)
         })
     }
 
@@ -655,14 +655,14 @@ impl SignatureClient {
         &mut self,
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
-        self.group_change(|c| Ok(c.add_to_favorites(contact_id)?.to_json()))
+        self.group_change(|c| Ok(c.add_to_favorites(contact_id)?.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?))
     }
 
     pub fn remove_contact_from_favorites(
         &mut self,
         contact_id: &str,
     ) -> Result<SerializedMajikContactGroup> {
-        self.group_change(|c| Ok(c.remove_from_favorites(contact_id)?.to_json()))
+        self.group_change(|c| Ok(c.remove_from_favorites(contact_id)?.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))?))
     }
 
     pub fn favorites_group_id(&self) -> &'static str {
