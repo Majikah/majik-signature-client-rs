@@ -137,10 +137,10 @@ impl ContactDirectory {
             .get_mut(id)
             .ok_or_else(|| dir_err("Contact not found"))?;
         if let Some(label) = meta.label.as_deref().filter(|l| !l.is_empty()) {
-            contact.update_label(label);
+            contact.update_label(label)?;
         }
         if let Some(notes) = meta.notes.as_deref().filter(|n| !n.is_empty()) {
-            contact.update_notes(notes);
+            contact.update_notes(notes)?;
         }
         if let Some(blocked) = meta.blocked {
             contact.set_blocked(blocked);
