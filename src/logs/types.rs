@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use majik_file::MajikFileIdentity;
+use majik_signature::MajikHashJSON;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -81,8 +82,16 @@ pub enum AuditAction {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SignatureOperation {
+    /// Raw digest bytes as lowercase hexadecimal (or legacy digest text).
     pub digest: String,
+    /// V2 hash algorithm. Present only when a matching tagged hash is included.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest_algorithm: Option<String>,
+    /// Complete V2 algorithm-tagged digest retained for lossless history round-trips.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub digest_entry: Option<MajikHashJSON>,
     pub detached: bool,
     pub sealed: bool,
     pub tsa: bool,
@@ -306,6 +315,29 @@ impl LogRecord for HistoryLog {
         )?;
         if self.operation.digest.is_empty() {
             return Err(log_err("Invalid operation: missing digest"));
+        }
+        match (
+            self.operation.digest_algorithm.as_deref(),
+            self.operation.digest_entry.as_ref(),
+        ) {
+            (Some(algorithm), Some(entry))
+                if algorithm == entry.alg && self.operation.digest == entry.hash => {}
+            (Some(_), Some(_)) => {
+                return Err(log_err(
+                    "Invalid operation: V2 digest metadata does not match its tagged digest entry",
+                ));
+            }
+            (Some(_), None) => {
+                return Err(log_err(
+                    "Invalid operation: digestAlgorithm requires a matching digestEntry",
+                ));
+            }
+            (None, Some(_)) => {
+                return Err(log_err(
+                    "Invalid operation: digestEntry requires digestAlgorithm",
+                ));
+            }
+            (None, None) => {}
         }
         Ok(())
     }
