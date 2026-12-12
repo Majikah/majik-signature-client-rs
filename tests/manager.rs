@@ -391,7 +391,7 @@ fn whole_manager_json_roundtrip_and_clear() {
     m.create_group("g", "G", None, Some(vec!["a".into()]))
         .unwrap();
     m.block_contact("b").unwrap();
-    let json = m.to_json();
+    let json = m.to_json().unwrap();
 
     // The wire shape matches the TS ContactManagerJSON.
     let v = serde_json::to_value(&json).unwrap();
