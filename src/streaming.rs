@@ -21,6 +21,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use jiff::Timestamp;
+use majik_signature::protocol::v1::signature::MajikSignature;
 pub use majik_signature::StreamingBatchProgress;
 use majik_signature::{
     bytes_to_base64, parse_embedded_envelope, serialize_embedded_envelope, BatchSignOptions,
@@ -29,7 +30,6 @@ use majik_signature::{
     StreamingBatchFileInput, StreamingBatchVerifyInput, StreamingHashOptions,
     StreamingHashProgress,
 };
-use majik_signature::protocol::v1::signature::MajikSignature;
 use sha2::{Digest, Sha256};
 
 use crate::client::SignatureClient;
