@@ -4,7 +4,8 @@
 
 use crate::contacts;
 use crate::contacts::majik_contact::{
-    MajikContact, MajikContactMeta, SerializedMajikContact, SerializedMajikContactGroup,
+    MajikContact, MajikContactMeta, SerializedMajikContactGroup,
+    SerializedMajikContactV2 as SerializedMajikContact,
 };
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
@@ -53,8 +54,8 @@ pub struct SigOpenedSession {
     pub snapshot: Snapshot,
 }
 
-pub fn snapshot(c: &SignatureClient) -> Snapshot {
-    majik_key_client::ipc::snapshot(c.keys())
+pub fn snapshot(c: &SignatureClient) -> Result<Snapshot> {
+    Ok(majik_key_client::ipc::snapshot(c.keys())?)
 }
 
 /// Hydrates once (contacts, logs, stamps, then keys); later calls just snapshot.
@@ -66,7 +67,7 @@ pub fn open_session(c: &mut SignatureClient) -> Result<SigOpenedSession> {
     };
     Ok(SigOpenedSession {
         report,
-        snapshot: snapshot(c),
+        snapshot: snapshot(c)?,
     })
 }
 
@@ -147,27 +148,45 @@ pub fn list_contacts(
     c.with_contacts(|m| {
         m.list_contacts(sorted_by_label, majikah_only)
             .into_iter()
-            .map(|x| x.to_json())
-            .collect()
-    })
+            .map(|contact| contact.to_json())
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn get_contact(c: &SignatureClient, id: &str) -> Result<Option<SerializedMajikContact>> {
-    c.with_contacts(|m| m.get_contact(id).map(|x| x.to_json()))
+    c.with_contacts(|m| {
+        m.get_contact(id)
+            .map(|contact| contact.to_json())
+            .transpose()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn get_contact_by_fingerprint(
     c: &SignatureClient,
     fp: &str,
 ) -> Result<Option<SerializedMajikContact>> {
-    c.with_contacts(|m| m.get_contact_by_fingerprint(fp).map(|x| x.to_json()))
+    c.with_contacts(|m| {
+        m.get_contact_by_fingerprint(fp)
+            .map(|contact| contact.to_json())
+            .transpose()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn get_contact_by_address(
     c: &SignatureClient,
     address: &str,
 ) -> Result<Option<SerializedMajikContact>> {
-    c.with_contacts(|m| m.get_contact_by_address(address).map(|x| x.to_json()))
+    c.with_contacts(|m| {
+        m.get_contact_by_address(address)
+            .map(|contact| contact.to_json())
+            .transpose()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn add_contact(c: &mut SignatureClient, contact: SerializedMajikContact) -> Result<()> {
-    let contact = MajikContact::from_json(contact).map_err(contacts::ContactManagerError::from)?;
+    let value = serde_json::to_value(contact)?;
+    let contact = MajikContact::from_json(value)
+        .map_err(|error| SignatureClientError::Invalid(error.to_string()))?;
     c.add_contact(contact)
 }
 pub fn remove_contact(c: &mut SignatureClient, id: &str) -> Result<()> {
@@ -202,16 +221,22 @@ pub fn set_majikah_status(
     id: &str,
     status: bool,
 ) -> Result<SerializedMajikContact> {
-    c.with_contacts(|m| m.set_majikah_status(id, status).map(|x| x.to_json()))?
-        .map_err(Into::into)
+    c.with_contacts(|m| {
+        let contact = m.set_majikah_status(id, status)?;
+        contact.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn block_contact(c: &SignatureClient, id: &str) -> Result<SerializedMajikContact> {
-    c.with_contacts(|m| m.block_contact(id).map(|x| x.to_json()))?
-        .map_err(Into::into)
+    c.with_contacts(|m| {
+        let contact = m.block_contact(id)?;
+        contact.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn unblock_contact(c: &SignatureClient, id: &str) -> Result<SerializedMajikContact> {
-    c.with_contacts(|m| m.unblock_contact(id).map(|x| x.to_json()))?
-        .map_err(Into::into)
+    c.with_contacts(|m| {
+        let contact = m.unblock_contact(id)?;
+        contact.to_json().map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 
 // ─── Contact groups ──────────────────────────────────────────────────────────
@@ -224,19 +249,28 @@ pub fn list_groups(
     c.with_contacts(|m| {
         m.list_groups(include_system, sorted_by_name)
             .into_iter()
-            .map(|g| g.to_json())
-            .collect()
-    })
+            .map(|group| group.to_json())
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn get_group(c: &SignatureClient, id: &str) -> Result<Option<SerializedMajikContactGroup>> {
-    c.with_contacts(|m| m.get_group(id).map(|g| g.to_json()))
+    c.with_contacts(|m| {
+        m.get_group(id)
+            .map(|group| group.to_json())
+            .transpose()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
+    })?
 }
 pub fn get_contacts_in_group(c: &SignatureClient, id: &str) -> Result<Vec<SerializedMajikContact>> {
     c.with_contacts(|m| {
-        m.get_contacts_in_group(id)
-            .map(|v| v.into_iter().map(|x| x.to_json()).collect::<Vec<_>>())
+        let contacts = m.get_contacts_in_group(id)?;
+        contacts
+            .into_iter()
+            .map(|contact| contact.to_json())
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))
     })?
-    .map_err(Into::into)
 }
 pub fn create_group(
     c: &mut SignatureClient,
@@ -1430,8 +1464,18 @@ pub fn probe_backup_type(input: &FileInput) -> Result<BackupType> {
 pub fn read_app_data_backup(c: &SignatureClient, input: &FileInput) -> Result<AppDataSummaryDto> {
     let snap = c.read_app_data_backup(&input.load()?.bytes)?;
     Ok(AppDataSummaryDto {
-        contacts: snap.contacts.iter().map(|x| x.to_json()).collect(),
-        groups: snap.groups.iter().map(|g| g.to_json()).collect(),
+        contacts: snap
+            .contacts
+            .iter()
+            .map(|contact| contact.to_json())
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))?,
+        groups: snap
+            .groups
+            .iter()
+            .map(|group| group.to_json())
+            .collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|error| SignatureClientError::Invalid(error.to_string()))?,
         stamps: snap
             .stamps
             .iter()
