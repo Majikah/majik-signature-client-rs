@@ -443,3 +443,89 @@ impl LogRecord for UserActivityLog {
         )
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn operation(
+        digest: String,
+        digest_algorithm: Option<String>,
+        digest_entry: Option<MajikHashJSON>,
+    ) -> SignatureOperation {
+        SignatureOperation {
+            digest,
+            digest_algorithm,
+            digest_entry,
+            detached: false,
+            sealed: false,
+            tsa: false,
+        }
+    }
+
+    #[test]
+    fn legacy_signature_operation_keeps_its_existing_wire_shape() {
+        let value = serde_json::to_value(operation("legacy-digest".into(), None, None)).unwrap();
+        assert_eq!(
+            value,
+            serde_json::json!({
+                "digest": "legacy-digest",
+                "detached": false,
+                "sealed": false,
+                "tsa": false
+            })
+        );
+    }
+
+    #[test]
+    fn v2_history_round_trips_algorithm_tagged_digest_metadata() {
+        let entry = MajikHashJSON {
+            alg: "SHA-256".into(),
+            hash: "a".repeat(64),
+        };
+        let reference = format!("{}:{}", entry.alg, entry.hash);
+        let operation = operation(
+            entry.hash.clone(),
+            Some(entry.alg.clone()),
+            Some(entry.clone()),
+        );
+        let mut input = CreateHistoryLog::new(
+            reference,
+            HistoryType::Sign,
+            HistoryStatus::Success,
+            HistorySource::System,
+            operation,
+        );
+        input.signer_count = Some(1);
+
+        let log = HistoryLog::create(input).unwrap();
+        let json = serde_json::to_value(&log).unwrap();
+        assert_eq!(json["reference_id"], format!("SHA-256:{}", entry.hash));
+        assert_eq!(json["operation"]["digest"], entry.hash);
+        assert_eq!(json["operation"]["digestAlgorithm"], "SHA-256");
+        assert_eq!(json["operation"]["digestEntry"]["alg"], "SHA-256");
+        assert_eq!(json["operation"]["digestEntry"]["hash"], entry.hash);
+    }
+
+    #[test]
+    fn v2_history_rejects_mismatched_digest_metadata() {
+        let entry = MajikHashJSON {
+            alg: "SHA-256".into(),
+            hash: "b".repeat(64),
+        };
+        let operation = operation(
+            "not-the-tagged-digest".into(),
+            Some(entry.alg.clone()),
+            Some(entry),
+        );
+        let input = CreateHistoryLog::new(
+            "SHA-256:reference",
+            HistoryType::Sign,
+            HistoryStatus::Success,
+            HistorySource::System,
+            operation,
+        );
+        assert!(HistoryLog::create(input).is_err());
+    }
+}
