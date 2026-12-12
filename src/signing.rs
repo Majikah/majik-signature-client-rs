@@ -10,9 +10,10 @@ use jiff::Timestamp;
 use majik_file::MajikFileIdentity;
 use majik_key::{KeyId, MajikKey};
 use majik_signature::{
-    base64_to_bytes, ExpectedSigner, MajikSignature, MajikSignatureJSON, MajikSignerPublicKeys,
+    base64_to_bytes, ExpectedSigner, MajikSignatureJSON, MajikSignerPublicKeys,
     SignOptions, VerificationResult,
 };
+use majik_signature::protocol::v1::signature::MajikSignature;
 use serde::Serialize;
 
 use crate::client::SignatureClient;
