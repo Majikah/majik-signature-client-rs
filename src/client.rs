@@ -524,7 +524,7 @@ impl SignatureClient {
         &self,
         contact: MajikContact,
     ) -> Result<contacts::majik_contact::SerializedMajikContactV2> {
-        let json = contact.to_json();
+        let json = contact.to_json()?;
         let mut contacts = self.shared.lock_contacts()?;
         contacts.add_contact(contact)?;
         Ok(json)
