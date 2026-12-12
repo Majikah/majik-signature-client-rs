@@ -21,8 +21,8 @@ use serde_json::Value;
 use crate::client::SignatureClient;
 use crate::contacts::majik_contact::MajikContact;
 use crate::error::{Result, SignatureClientError};
-use crate::events::SigOnlyEvent;
-use crate::logs::{HistoryType, LogEnvelope};
+use crate::events::{SigOnlyEvent, VerifyEventPayload};
+use crate::logs::{HistoryStatus, HistoryType, LogEnvelope};
 use crate::signing::{OpContext, OpNote, SignEventPayload};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
@@ -801,22 +801,86 @@ impl SignatureClient {
         let required_keys = required_key_ids(&algorithms)?;
         let signed = self.with_signing_key_for_key_ids(
             ctx.account_id.as_deref(),
-            false,
+            true,
             &required_keys,
             |key| Ok(SignatureCore::sign_session_file(file, key, options)?),
         );
-        self.report("signSessionFileV2", signed)
-            .map(|(result, _)| result)
+        let (result, signing_ctx) = self.report("signSessionFileV2", signed)?;
+        let fingerprint = signing_ctx.fingerprint.clone();
+        record_v2_sign_history(
+            self,
+            &result.signature,
+            &fingerprint,
+            ctx,
+            result.envelope.signatures.len(),
+            true,
+            signing_ctx.identity.map(|identity| LogEnvelope {
+                data: result.mjksig.clone(),
+                identity,
+            }),
+        )?;
+        let event_result = SignV2Result {
+            signature: result.signature.clone(),
+            protocol_version: 2,
+            signer_id: result.signature.signer_id.clone(),
+            content_hash: result.signature.content_hash.clone(),
+            timestamp: result.signature.timestamp.clone(),
+            content_type: result.signature.content_type.clone(),
+        };
+        self.emit(SigOnlyEvent::Sign(Box::new(SignEventPayload::from(
+            &event_result,
+        ))));
+        Ok(result)
     }
 
     /// Verify detached V2 SignRoom evidence against trusted keys and authoritative contexts.
+    /// History and the existing verify event are emitted after verification.
     pub fn verify_session_file_v2(
-        &self,
+        &mut self,
         file: &[u8],
         envelope: &EnvelopeInputV2,
         options: &majik_signature::protocol::v2::types::SessionFileVerifyOptionsV2,
+        ctx: &OpContext,
     ) -> Result<majik_signature::protocol::v2::types::SessionFileVerificationResultV2> {
-        Ok(SignatureCore::verify_session_file(file, envelope, options)?)
+        let result = SignatureCore::verify_session_file(file, envelope, options)?;
+        if let Some(first) = result.results.first() {
+            if let Some(hash) = first.content_hash.as_ref() {
+                let reference = format!("{}:{}", hash.alg, hash.hash);
+                let mut note = OpNote::new(&reference, HistoryType::Verify, ctx.source);
+                note.status = if result.valid {
+                    HistoryStatus::Success
+                } else {
+                    HistoryStatus::Failed
+                };
+                note.valid = Some(result.valid);
+                note.detached = true;
+                note.tsa = result.tsa_results.iter().any(|entry| entry.present);
+                note.digest_algorithm = Some(hash.alg.clone());
+                note.digest_entry = Some(hash.clone());
+                let fingerprint = self.active_fingerprint();
+                self.note_history(fingerprint.as_deref(), note, &hash.hash, None);
+            }
+        }
+
+        let event = serde_json::json!({
+            "valid": result.valid,
+            "results": &result.results,
+            "tsaResults": result.tsa_results.iter().map(|entry| {
+                serde_json::json!({
+                    "signerId": &entry.signer_id,
+                    "present": entry.present,
+                    "valid": entry.valid,
+                    "trusted": entry.trusted,
+                    "reason": &entry.reason,
+                })
+            }).collect::<Vec<_>>(),
+            "policyIntegrity": &result.policy_integrity,
+            "versionChainIntegrity": &result.version_chain_integrity,
+            "sealIntegrity": &result.seal_integrity,
+            "reason": &result.reason,
+        });
+        self.emit(SigOnlyEvent::Verify(VerifyEventPayload::V2(event)));
+        Ok(result)
     }
 
     /// Issue a V2 timestamp token using a selected TSA signing-key profile.
