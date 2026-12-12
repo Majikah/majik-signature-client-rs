@@ -52,7 +52,9 @@ let _ = (signed, info);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-The V2 client surface includes algorithm-aware signer construction, content and file signing/verification, detached evidence, envelope/policy inspection, allowlists and signatory state, seals, revision-chain and signing-order verification, V2 MJKSMAP buffered and streaming operations, SignRoom session signing, and TSA token issuance/verification. V2 verification accepts trusted signer inputs explicitly; embedded keys alone are self-asserted and are not an identity trust decision.
+The V2 client surface includes algorithm-aware signer construction, content and file signing/verification, detached evidence, envelope/policy inspection, allowlists and signatory state, seals, revision-chain and signing-order verification, both client-level per-file batch fan-out and core-native MJKSMAP buffered/streaming batch operations, SignRoom session signing/verification, and TSA token issuance/attachment/verification. The client-level batch fan-out unlocks once, returns one result per input, and records history per successful file; MJKSMAP batch signing instead creates one manifest or separate detached sidecars. V2 verification accepts trusted signer inputs explicitly; embedded keys alone are self-asserted and are not an identity trust decision.
+
+The client-level fan-out is available as `batch_sign_files_v2` with one `BatchSignFileInputV2` per file. Each entry contains its bytes and an independent `SignFileV2Options`; a failed item returns an error alongside its result slot without aborting the other files. Set `save_history` to `Some(false)` for an item when the signed bytes should not be retained in its encrypted history envelope.
 
 The unsuffixed signing/file methods in this migration branch remain the V1 compatibility surface so existing V1 workflows continue to compile. Use the explicit `*_v2` methods for new V2 workflows. Default unsuffixed API dispatch and complete behavioural parity with the TypeScript client remain migration work; this branch is not yet a claim of full parity or release readiness.
 
