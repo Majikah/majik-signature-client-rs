@@ -67,23 +67,55 @@ pub struct SignResult {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum SignEventSignature {
+    V1(MajikSignatureJSON),
+    V2(MajikSignatureV2JSON),
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SignEventPayload {
-    pub signature: MajikSignatureJSON,
+    /// V1 or V2 JSON record. The wire shape is the record itself, without a wrapper.
+    pub signature: SignEventSignature,
     pub signer_id: String,
+    /// Compatibility digest string. For V2 this is the raw hex digest.
     pub content_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_hash_algorithm: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_hash_entry: Option<MajikHashJSON>,
     pub timestamp: String,
     pub content_type: Option<String>,
+    pub protocol_version: u8,
 }
 
 impl From<&SignResult> for SignEventPayload {
-    fn from(r: &SignResult) -> Self {
+    fn from(result: &SignResult) -> Self {
         Self {
-            signature: r.signature.to_json(),
-            signer_id: r.signer_id.clone(),
-            content_hash: r.content_hash.clone(),
-            timestamp: r.timestamp.clone(),
-            content_type: r.content_type.clone(),
+            signature: SignEventSignature::V1(result.signature.to_json()),
+            signer_id: result.signer_id.clone(),
+            content_hash: result.content_hash.clone(),
+            content_hash_algorithm: None,
+            content_hash_entry: None,
+            timestamp: result.timestamp.clone(),
+            content_type: result.content_type.clone(),
+            protocol_version: 1,
+        }
+    }
+}
+
+impl From<&crate::v2::SignV2Result> for SignEventPayload {
+    fn from(result: &crate::v2::SignV2Result) -> Self {
+        Self {
+            signature: SignEventSignature::V2(result.signature.clone()),
+            signer_id: result.signer_id.clone(),
+            content_hash: result.content_hash.hash.clone(),
+            content_hash_algorithm: Some(result.content_hash.alg.clone()),
+            content_hash_entry: Some(result.content_hash.clone()),
+            timestamp: result.timestamp.clone(),
+            content_type: result.content_type.clone(),
+            protocol_version: result.protocol_version,
         }
     }
 }
