@@ -26,9 +26,8 @@ pub use majik_signature::StreamingBatchProgress;
 use majik_signature::{
     bytes_to_base64, parse_embedded_envelope, serialize_embedded_envelope, BatchSignOptions,
     BatchSignResult, BatchStreamingOptions as CoreBatchStreamingOptions, BatchVerifyOptions,
-    EnvelopeInput, FileVersion, MajikSignatureEnvelope, SignOptions,
-    StreamingBatchFileInput, StreamingBatchVerifyInput, StreamingHashOptions,
-    StreamingHashProgress,
+    EnvelopeInput, FileVersion, MajikSignatureEnvelope, SignOptions, StreamingBatchFileInput,
+    StreamingBatchVerifyInput, StreamingHashOptions, StreamingHashProgress,
 };
 use sha2::{Digest, Sha256};
 
