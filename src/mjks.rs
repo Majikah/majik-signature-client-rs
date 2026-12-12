@@ -2,6 +2,7 @@
 //! verification.
 
 use jiff::Timestamp;
+use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
     BatchFileInput, BatchSignFailure, BatchSignOptions, BatchSignResult, BatchVerifyInput,
     BatchVerifyOptions, BatchVerifySummary, EmbedOptions, EnvelopeInfo, EnvelopeInput,
@@ -9,7 +10,6 @@ use majik_signature::{
     MjksMapEntry, MjksMapJSON, MjksMapResolveStatus, OrderEntry, OrderOptions, SignDetachedOptions,
     SignatureOrderResult,
 };
-use majik_signature::protocol::v1::signature::MajikSignature;
 
 use crate::client::SignatureClient;
 use crate::error::{Result, SignatureClientError};
