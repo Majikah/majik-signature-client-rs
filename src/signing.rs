@@ -311,6 +311,27 @@ impl SignatureClient {
         want_identity: bool,
         f: impl FnOnce(&MajikKey) -> Result<T>,
     ) -> Result<(T, SigningCtx)> {
+        self.with_signing_key_for_key_ids(
+            account_id,
+            want_identity,
+            &[KeyId::Ed25519, KeyId::MlDsa87],
+            f,
+        )
+    }
+
+    /// Run a signing operation with the account unlocked and only the selected
+    /// signing-key families required by the caller's protocol profile.
+    ///
+    /// This keeps V2 algorithm agility from forcing the legacy Ed25519 +
+    /// ML-DSA-87 pair on callers who explicitly selected another registered
+    /// signature algorithm set.
+    pub(crate) fn with_signing_key_for_key_ids<T>(
+        &mut self,
+        account_id: Option<&str>,
+        want_identity: bool,
+        required_keys: &[KeyId],
+        f: impl FnOnce(&MajikKey) -> Result<T>,
+    ) -> Result<(T, SigningCtx)> {
         let id = self.resolve_account_id(account_id)?;
         self.keys.ensure_identity_unlocked(&id)?;
         self.signing_session_depth += 1;
@@ -318,10 +339,9 @@ impl SignatureClient {
             let key = self.keys.key_manager().get(&id).ok_or_else(|| {
                 SignatureClientError::Invalid(format!("Account not found in keystore: \"{id}\""))
             })?;
-            if !key.has_keys(&[KeyId::Ed25519, KeyId::MlDsa87]) {
+            if !key.has_keys(required_keys) {
                 return Err(SignatureClientError::Invalid(
-                    "This account has no signing keys. Re-import via \
-                     importAccountFromMnemonicBackup() to upgrade it."
+                    "This account does not contain all signing keys required by the selected signature algorithms."
                         .into(),
                 ));
             }
