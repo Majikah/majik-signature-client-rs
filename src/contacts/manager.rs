@@ -5,7 +5,7 @@
 
 use majik_contact::{
     MajikApiResponse, MajikContact, MajikContactGroup, MajikContactMeta,
-    PartialMajikContactGroupMeta, SerializedMajikContact, SerializedMajikContactGroup,
+    PartialMajikContactGroupMeta, SerializedMajikContactV2 as SerializedMajikContact, SerializedMajikContactGroup,
     SYSTEM_GROUP_ID_BLOCKED,
 };
 use serde::{Deserialize, Serialize};
@@ -108,16 +108,16 @@ impl ContactManager {
             .directory
             .get_contact(id)
             .ok_or_else(|| merr(format!("Contact not found: {id}")))?;
-        self.contact_repo.save(&contact.to_json())
+        self.contact_repo.save(&contact.to_json()?)
     }
 
     fn persist_group(&self, id: &str) -> Result<()> {
         let group = self.groups.get_group_or_err(id)?;
-        self.group_repo.save(&group.to_json())
+        self.group_repo.save(&group.to_json().map_err(|error| merr(error.to_string()))?)
     }
 
     fn persist_all_groups(&self) -> Result<()> {
-        self.group_repo.bulk_save(&self.groups.to_json())
+        self.group_repo.bulk_save(&self.groups.to_json()?)
     }
 
     // ── Contacts ─────────────────────────────────────────────────────────────
@@ -130,7 +130,11 @@ impl ContactManager {
 
     /// Atomic in memory (see `ContactDirectory::add_contacts`), then one bulk write.
     pub fn add_contacts(&mut self, contacts: Vec<MajikContact>) -> Result<()> {
-        let jsons: Vec<SerializedMajikContact> = contacts.iter().map(|c| c.to_json()).collect();
+        let jsons: Vec<SerializedMajikContact> = contacts
+            .iter()
+            .map(|contact| contact.to_json())
+            .collect::<std::result::Result<_, _>>()
+            .map_err(ContactManagerError::from)?;
         self.directory.add_contacts(contacts)?;
         self.contact_repo.bulk_save(&jsons)
     }
@@ -557,15 +561,15 @@ impl ContactManager {
 
     // ── Whole-manager serialization ──────────────────────────────────────────
 
-    pub fn to_json(&self) -> ContactManagerJson {
-        ContactManagerJson {
+    pub fn to_json(&self) -> Result<ContactManagerJson> {
+        Ok(ContactManagerJson {
             contacts: ContactDirectoryData {
-                contacts: self.directory.to_json(),
+                contacts: self.directory.to_json()?,
             },
             groups: GroupManagerData {
-                groups: self.groups.to_json(),
+                groups: self.groups.to_json()?,
             },
-        }
+        })
     }
 
     pub fn bulk_restore_from_json(&mut self, data: &ContactManagerJson) -> Result<()> {
