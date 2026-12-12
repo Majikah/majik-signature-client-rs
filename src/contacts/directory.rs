@@ -266,9 +266,7 @@ impl ContactDirectory {
             // validation as `add_contact` before trusting a stored row.
             let parsed = serde_json::to_value(item)
                 .map_err(ContactManagerError::from)
-                .and_then(|value| {
-                    MajikContact::from_json(value).map_err(ContactManagerError::from)
-                })
+                .and_then(|value| MajikContact::from_json(value).map_err(ContactManagerError::from))
                 .and_then(|contact| validate(&contact).map(|()| contact));
             match parsed {
                 Ok(contact) => self.insert(contact),
