@@ -897,7 +897,14 @@ impl SignatureClient {
             ctx.account_id.as_deref(),
             false,
             &required_keys,
-            |key| Ok(SignatureCore::sign_tsa(request, key, tsa, options)?),
+            |key| {
+                if tsa.signer_fingerprint != key.fingerprint() {
+                    return Err(SignatureClientError::Invalid(
+                        "TSA signerFingerprint must match the selected account.".into(),
+                    ));
+                }
+                Ok(SignatureCore::sign_tsa(request, key, tsa, options)?)
+            },
         );
         self.report("signTsaV2", signed).map(|(result, _)| result)
     }
