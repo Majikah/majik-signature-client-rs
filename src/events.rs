@@ -62,7 +62,6 @@ impl SigEvent {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -109,6 +108,9 @@ mod tests {
         assert_eq!(json["payload"]["contentHash"], content_hash.hash);
         assert_eq!(json["payload"]["contentHashAlgorithm"], content_hash.alg);
         assert_eq!(json["payload"]["contentHashEntry"]["alg"], content_hash.alg);
-        assert_eq!(json["payload"]["contentHashEntry"]["hash"], content_hash.hash);
+        assert_eq!(
+            json["payload"]["contentHashEntry"]["hash"],
+            content_hash.hash
+        );
     }
 }
