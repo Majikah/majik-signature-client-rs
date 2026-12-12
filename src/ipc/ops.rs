@@ -17,9 +17,10 @@ use majik_key_client::ipc::Snapshot;
 use majik_signature::{
     BatchFileInput, BatchSignMode, BatchSignOptions, BatchSignResult, BatchVerifyInput,
     EnvelopeInfo, EnvelopeInput, ExpectedSigner, MajikChainAnchor, MajikSessionSigningContext,
-    MajikSignature, MajikSignatureJSON, MajikTimestamp, SealInfo, SessionFileSignOptions,
+    MajikSignatureJSON, MajikTimestamp, SealInfo, SessionFileSignOptions,
     SignOptions, SignatoriesFilter, SignatoriesResult, SignatoryInfo, VerificationResult,
 };
+use majik_signature::protocol::v1::signature::MajikSignature;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
