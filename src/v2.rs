@@ -1420,7 +1420,7 @@ mod tests {
             .sign_versioned(content, None, &context)
             .expect("omitted protocol selection should sign with V2");
         assert_eq!(v2.protocol_version, 2);
-        assert!(matches!(v2.signature, MajikSignatureRecordInput::V2(_)));
+        assert!(matches!(&v2.signature, MajikSignatureRecordInput::V2(_)));
         assert!(v2.content_hash_algorithm.is_some());
         assert!(!v2.serialize().expect("V2 record should serialize").is_empty());
         let verified_v2 = client
@@ -1437,7 +1437,7 @@ mod tests {
             )
             .expect("explicit V1 selection should preserve legacy signing");
         assert_eq!(v1.protocol_version, 1);
-        assert!(matches!(v1.signature, MajikSignatureRecordInput::V1(_)));
+        assert!(matches!(&v1.signature, MajikSignatureRecordInput::V1(_)));
         assert!(v1.content_hash_algorithm.is_none());
         assert!(!v1.serialize().expect("V1 record should serialize").is_empty());
         let verified_v1 = client
