@@ -1011,7 +1011,10 @@ impl SignatureClient {
                             .into(),
                     )
                 })?;
-                let mut verify_options = options.cloned().unwrap_or_default();
+                let mut verify_options = options.cloned().unwrap_or_else(|| VerifyFileV2Options {
+                    allow_embedded_signers: true,
+                    ..Default::default()
+                });
                 let signers = verify_options.expected_signers.get_or_insert_with(Vec::new);
                 if let Some(existing) = signers
                     .iter_mut()
@@ -1278,7 +1281,10 @@ impl SignatureClient {
                 .map(VersionedFileVerifyResult::V1);
         }
 
-        let mut verify_options = options.cloned().unwrap_or_default();
+        let mut verify_options = options.cloned().unwrap_or_else(|| VerifyFileV2Options {
+            allow_embedded_signers: true,
+            ..Default::default()
+        });
         let signers = verify_options.expected_signers.get_or_insert_with(Vec::new);
         if let Some(existing) = signers
             .iter_mut()
