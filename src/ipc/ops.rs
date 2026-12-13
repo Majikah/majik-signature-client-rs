@@ -470,7 +470,7 @@ pub fn sign_text(
         valid_until: options.valid_until,
         ..Default::default()
     };
-    let r = c.sign_text(text, Some(&opts), &ctx.to_ctx())?;
+    let r = c.sign_text_v1(text, Some(&opts), &ctx.to_ctx())?;
     Ok(SignTextDto {
         serialized: r.signature.serialize()?,
         signature: r.signature.to_json(),
@@ -560,7 +560,7 @@ fn detached_options(
 pub fn sign_file(c: &mut SignatureClient, a: SignFileArgs) -> Result<SignedFileDto> {
     let file = a.input.load()?;
     let opts = sign_file_options(c, &a.options, file.mime_type.as_deref())?;
-    let r = c.sign_file(&file.bytes, &opts, &a.ctx.to_ctx())?;
+    let r = c.sign_file_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(SignedFileDto {
         file: deliver(r.blob, a.output.as_ref())?,
         signature: r.signature.to_json(),
@@ -575,7 +575,7 @@ pub fn sign_file_detached(
 ) -> Result<DetachedSignedDto> {
     let file = a.input.load()?;
     let opts = detached_options(c, &a.options, file.mime_type.as_deref())?;
-    let r = c.sign_file_detached(&file.bytes, &opts, &a.ctx.to_ctx())?;
+    let r = c.sign_file_detached_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     let envelope = deliver(
         r.envelope.to_mjksig_bytes().into_mjksig()?,
         a.output.as_ref(),
@@ -825,7 +825,7 @@ pub fn resign_file(c: &mut SignatureClient, a: ResignArgs) -> Result<SignedFileD
     let previous = a.previous_signed_file.load()?;
     let new_file = a.new_file.load()?;
     let opts = sign_file_options(c, &a.options, new_file.mime_type.as_deref())?;
-    let r = c.resign_file(&previous.bytes, &new_file.bytes, &opts, &a.ctx.to_ctx())?;
+    let r = c.resign_file_v1(&previous.bytes, &new_file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(SignedFileDto {
         file: deliver(r.blob, a.output.as_ref())?,
         signature: r.signature.to_json(),
