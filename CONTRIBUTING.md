@@ -33,9 +33,9 @@ The crate targets Rust 2021. Use the repository's declared MSRV when adding lang
 │   └── quickstart.rs
 ├── src/
 │   ├── client.rs          # SignatureClient construction and orchestration
-│   ├── signing.rs         # V1 content signing and verification
-│   ├── files.rs           # V1 buffered file operations
-│   ├── v2.rs              # V2 and version-dispatched APIs
+│   ├── signing.rs         # Explicit V1 content signing and V1 verification
+│   ├── files.rs           # Explicit V1 buffered file operations
+│   ├── v2.rs              # V2-default signing and version-dispatched APIs
 │   ├── streaming.rs       # Native-path streaming and atomic output
 │   ├── mjks.rs            # Buffered MJKSMAP operations
 │   ├── contacts/          # Contact/group managers and repositories
@@ -132,14 +132,14 @@ Fuzz smoke results are not a substitute for sustained fuzzing, code review, or a
 
 ## Design and API conventions
 
-- Keep V1 compatibility APIs and V2/versioned APIs clearly separated. Avoid coercing V2 records into V1 structs or dropping algorithm/hash identifiers.
+- Make the unsuffixed content and buffered-file signing APIs default to V2. Keep V1 signing available through explicit `*_v1` methods and `Versioned*Options::V1` variants; do not coerce V2 records into V1 structs or drop algorithm/hash identifiers.
 - New version-aware helpers should dispatch from an explicit record/envelope version. Detached envelopes should carry an explicit version input rather than relying on ambiguous fallback parsing.
 - Resolve identity-sensitive verification against independently trusted public keys, accounts, or contacts. Embedded keys are self-asserted.
 - Do not treat key-agreement/KEM algorithms as signing algorithms.
 - Keep IO at the edge. Core operations should receive byte slices, readers, or explicit native-path inputs according to their resource profile.
 - Bound attacker-controlled strings, collections, compressed input, decompressed output, and buffered aggregate sizes at the boundary that allocates or processes them.
 - For output files, preserve atomic publication, no-clobber semantics, and symlink protections. Do not reintroduce a check-then-open race.
-- Treat event payloads and serialized DTOs as compatibility surfaces. Add tests when changing casing, omission, enum serialization, or error kinds.
+- Treat event payloads and serialized DTOs as compatibility surfaces. Add tests when changing casing, omission, enum serialization, or error kinds. The current `ipc::ops` signing commands intentionally use explicit V1 methods because their DTOs retain the legacy `MajikSignatureJSON` shape; introduce a separately versioned DTO surface before changing that transport.
 - Update README, API_REFERENCE, CHANGELOG, and Rustdoc when public behavior changes.
 
 ## Documentation workflow
