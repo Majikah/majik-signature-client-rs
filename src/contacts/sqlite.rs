@@ -63,11 +63,10 @@ fn parse_contact(id: &str, json: &str) -> Result<SerializedMajikContact> {
         // already rejected duplicate keys and malformed JSON before this
         // narrowly scoped legacy-key validation fallback is considered.
         Err(error) if error.to_string().contains("V1 contact legacy key field") => {
-            let raw: serde_json::Value = serde_json::from_slice(json.as_bytes()).map_err(|parse| {
-                ContactManagerError::Storage(format!(
-                    "Malformed contact row \"{id}\": {parse}"
-                ))
-            })?;
+            let raw: serde_json::Value =
+                serde_json::from_slice(json.as_bytes()).map_err(|parse| {
+                    ContactManagerError::Storage(format!("Malformed contact row \"{id}\": {parse}"))
+                })?;
             let string = |field: &str| {
                 raw.get(field)
                     .and_then(serde_json::Value::as_str)
