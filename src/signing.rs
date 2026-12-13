@@ -517,7 +517,7 @@ impl SignatureClient {
         })
     }
 
-    fn contact_to_public_keys(contact: &MajikContact) -> Result<MajikSignerPublicKeys> {
+    pub(crate) fn contact_to_public_keys(contact: &MajikContact) -> Result<MajikSignerPublicKeys> {
         if contact.ed_public_key_base64().is_empty()
             || contact.ml_dsa_public_key_base64().is_empty()
         {
