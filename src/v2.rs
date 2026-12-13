@@ -36,6 +36,9 @@ use crate::signing::{OpContext, OpNote, SigInput, SignEventPayload, VerifyResult
 /// keys and are never selected implicitly.
 const DEFAULT_V2_ALGORITHMS: [&str; 2] = ["classic:ed25519", "pq:ml-dsa-87"];
 
+/// Maximum number of independent files accepted by the client-level batch APIs.
+const MAX_CLIENT_FILE_BATCH: usize = 10_000;
+
 /// A signer reference accepted by V2 allowlist and verification helpers.
 #[derive(Clone)]
 pub enum SignerRefV2<'a> {
@@ -74,6 +77,34 @@ pub struct BatchSignFileOutputV2 {
     /// Human-readable per-file failure, absent on success.
     pub error: Option<String>,
 }
+/// One embedded file to verify in the client-level batch fan-out.
+///
+/// The MIME type overrides detection for this file only. The batch verifier
+/// auto-detects V1 and V2 records independently for every entry.
+#[derive(Debug, Clone, Default)]
+pub struct BatchVerifyFileInput {
+    /// File bytes to verify.
+    pub file: Vec<u8>,
+    /// Optional MIME type override for this file.
+    pub mime_type: Option<String>,
+}
+
+/// Result for one item in the client-level batch verification fan-out.
+///
+/// Exactly one of verification or error is populated. A failed item does
+/// not prevent later inputs from being verified.
+#[derive(Debug, Clone)]
+pub struct BatchVerifyFileOutput {
+    /// Version-aware verification result when the input could be processed.
+    pub verification: Option<VersionedFileVerifyResult>,
+    /// Format handler used for V2 verification; V1 does not expose this value.
+    pub handler: Option<String>,
+    /// Resolved or caller-supplied MIME type, when available.
+    pub mime_type: Option<String>,
+    /// Per-file failure. Other batch entries are still processed.
+    pub error: Option<String>,
+}
+
 /// Result returned when applying an algorithm-agile V2 envelope seal.
 #[derive(Debug, Clone)]
 pub struct SealV2Result {
@@ -599,33 +630,60 @@ impl SignatureClient {
         options: Option<&VersionedFileVerifyOptions<'_>>,
         context: &OpContext,
     ) -> Result<VersionedFileVerifyResult> {
-        let mime_type = match options {
+        self.verify_file_versioned_with_mime_override(file, options, None, context)
+    }
+
+    fn verify_file_versioned_with_mime_override(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedFileVerifyOptions<'_>>,
+        mime_override: Option<&str>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let configured_mime = match options {
             Some(VersionedFileVerifyOptions::V1(target)) => target.mime_type,
             Some(VersionedFileVerifyOptions::V2(options)) => options.mime_type.as_deref(),
             None => None,
         };
+        let mime_type = mime_override.or(configured_mime);
         let is_v1 = MajikSignatureV1::extract_from(file, mime_type)
             .map(|records| !records.is_empty())
             .unwrap_or(false);
 
         match (is_v1, options) {
-            (true, None) => self
-                .verify_file(file, &VerifyTarget::default(), context.source)
-                .map(VersionedFileVerifyResult::V1),
-            (true, Some(VersionedFileVerifyOptions::V1(target))) => self
-                .verify_file(file, target, context.source)
-                .map(VersionedFileVerifyResult::V1),
+            (true, None) => {
+                let target = VerifyTarget {
+                    mime_type,
+                    ..Default::default()
+                };
+                self.verify_file(file, &target, context.source)
+                    .map(VersionedFileVerifyResult::V1)
+            }
+            (true, Some(VersionedFileVerifyOptions::V1(target))) => {
+                let mut target = target.clone();
+                if mime_override.is_some() {
+                    target.mime_type = mime_override;
+                }
+                self.verify_file(file, &target, context.source)
+                    .map(VersionedFileVerifyResult::V1)
+            }
             (false, None) => {
                 let defaults = VerifyFileV2Options {
                     allow_embedded_signers: true,
+                    mime_type: mime_type.map(str::to_owned),
                     ..Default::default()
                 };
                 self.verify_file_v2_with_context(file, Some(&defaults), context)
                     .map(|result| VersionedFileVerifyResult::V2(Box::new(result)))
             }
-            (false, Some(VersionedFileVerifyOptions::V2(options))) => self
-                .verify_file_v2_with_context(file, Some(options), context)
-                .map(|result| VersionedFileVerifyResult::V2(Box::new(result))),
+            (false, Some(VersionedFileVerifyOptions::V2(options))) => {
+                let mut options = options.clone();
+                if let Some(mime_type) = mime_override {
+                    options.mime_type = Some(mime_type.to_owned());
+                }
+                self.verify_file_v2_with_context(file, Some(&options), context)
+                    .map(|result| VersionedFileVerifyResult::V2(Box::new(result)))
+            }
             (true, Some(VersionedFileVerifyOptions::V2(_))) => Err(SignatureClientError::Invalid(
                 "Embedded V1 file requires V1 verification options.".into(),
             )),
@@ -1406,6 +1464,11 @@ impl SignatureClient {
         files: &[BatchSignFileInputV2],
         ctx: &OpContext,
     ) -> Result<Vec<BatchSignFileOutputV2>> {
+        if files.len() > MAX_CLIENT_FILE_BATCH {
+            return Err(SignatureClientError::Invalid(format!(
+                "Batch signing accepts at most {MAX_CLIENT_FILE_BATCH} files."
+            )));
+        }
         if files.is_empty() {
             return Ok(Vec::new());
         }
@@ -1490,6 +1553,80 @@ impl SignatureClient {
         }
         Ok(results)
     }
+    /// Verify multiple embedded V1/V2 files independently, preserving input order.
+    ///
+    /// A shared trust configuration is applied to each file; mime_type on an
+    /// input overrides the shared MIME setting for that item. V2 results keep
+    /// the complete per-signer, policy, revision-chain, seal, and key-source
+    /// details. One failed file is returned as an item error and does not abort
+    /// the remaining batch.
+    ///
+    /// The batch is capped at 10,000 entries. Each item still passes through
+    /// the normal bounded file parser and version-dispatch path.
+    pub fn batch_verify_files(
+        &mut self,
+        files: &[BatchVerifyFileInput],
+        options: Option<&VersionedFileVerifyOptions<'_>>,
+        context: &OpContext,
+    ) -> Result<Vec<BatchVerifyFileOutput>> {
+        if files.len() > MAX_CLIENT_FILE_BATCH {
+            return Err(SignatureClientError::Invalid(format!(
+                "Batch verification accepts at most {MAX_CLIENT_FILE_BATCH} files."
+            )));
+        }
+        if files.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        let mut results = Vec::with_capacity(files.len());
+        for input in files {
+            match self.verify_file_versioned_with_mime_override(
+                &input.file,
+                options,
+                input.mime_type.as_deref(),
+                context,
+            ) {
+                Ok(verification) => {
+                    let (handler, mime_type) = match &verification {
+                        VersionedFileVerifyResult::V1(_) => {
+                            let configured_mime = match options {
+                                Some(VersionedFileVerifyOptions::V1(target)) => {
+                                    target.mime_type.map(str::to_owned)
+                                }
+                                Some(VersionedFileVerifyOptions::V2(_)) | None => None,
+                            };
+                            (None, input.mime_type.clone().or(configured_mime))
+                        }
+                        VersionedFileVerifyResult::V2(result) => (
+                            Some(result.handler.clone()),
+                            Some(result.mime_type.clone()),
+                        ),
+                    };
+                    results.push(BatchVerifyFileOutput {
+                        verification: Some(verification),
+                        handler,
+                        mime_type,
+                        error: None,
+                    });
+                }
+                Err(error) => {
+                    let message = error.to_string();
+                    self.emit_error(
+                        "batchVerifyFiles",
+                        &SignatureClientError::Invalid(message.clone()),
+                    );
+                    results.push(BatchVerifyFileOutput {
+                        verification: None,
+                        handler: None,
+                        mime_type: input.mime_type.clone(),
+                        error: Some(message),
+                    });
+                }
+            }
+        }
+        Ok(results)
+    }
+
     /// Sign an in-memory batch as one V2 MJKSMAP or separate MJKSIG sidecars.
     pub fn sign_batch_detached_v2(
         &mut self,
@@ -1725,6 +1862,102 @@ mod tests {
             .batch_sign_files_v2(&[], &OpContext::default())
             .expect("an empty batch requires no account");
         assert!(results.is_empty());
+    }
+
+    #[test]
+    fn batch_file_verification_dispatches_versions_and_isolates_failures() {
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let context = OpContext::default();
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("Batch verification"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+
+        let v2_options = VersionedFileSignOptions::V2(Box::new(
+            VersionedFileSignOptionsV2 {
+                options: SignFileV2Options {
+                    mime_type: Some("text/plain".into()),
+                    ..Default::default()
+                },
+                ..Default::default()
+            },
+        ));
+        let v2_file = client
+            .sign_file_versioned(b"V2 batch verification", Some(&v2_options), &context)
+            .expect("V2 file should be signed")
+            .blob()
+            .to_vec();
+
+        let v1_options = VersionedFileSignOptions::V1(SignFileOptions {
+            mime_type: Some("text/plain".into()),
+            ..Default::default()
+        });
+        let v1_file = client
+            .sign_file_versioned(b"V1 batch verification", Some(&v1_options), &context)
+            .expect("V1 file should be signed")
+            .blob()
+            .to_vec();
+
+        let inputs = vec![
+            BatchVerifyFileInput {
+                file: v2_file,
+                mime_type: Some("text/plain".into()),
+            },
+            BatchVerifyFileInput {
+                file: b"unsigned content".to_vec(),
+                mime_type: Some("text/plain".into()),
+            },
+            BatchVerifyFileInput {
+                file: v1_file,
+                mime_type: Some("text/plain".into()),
+            },
+        ];
+        let results = client
+            .batch_verify_files(&inputs, None, &context)
+            .expect("a valid batch should return per-file outcomes");
+
+        assert_eq!(results.len(), 3);
+        assert_eq!(
+            results[0]
+                .verification
+                .as_ref()
+                .expect("first item should verify")
+                .protocol_version(),
+            2
+        );
+        assert!(results[0]
+            .verification
+            .as_ref()
+            .expect("first item should verify")
+            .is_valid());
+        assert!(results[1].error.is_some() || results[1]
+            .verification
+            .as_ref()
+            .is_some_and(|verification| !verification.is_valid()));
+        assert_eq!(
+            results[2]
+                .verification
+                .as_ref()
+                .expect("third item should verify")
+                .protocol_version(),
+            1
+        );
+        assert!(results[2]
+            .verification
+            .as_ref()
+            .expect("third item should verify")
+            .is_valid());
     }
 
     #[test]
