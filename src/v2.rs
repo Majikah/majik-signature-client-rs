@@ -32,7 +32,9 @@ use crate::error::{Result, SignatureClientError};
 use crate::events::{SigOnlyEvent, VerifyEventPayload};
 use crate::files::{SignDetachedFileOptions, SignFileOptions};
 use crate::logs::{HistoryStatus, HistoryType, LogEnvelope};
-use crate::signing::{ContentSignOptions, OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget};
+use crate::signing::{
+    ContentSignOptions, OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget,
+};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
 /// keys and are never selected implicitly.
@@ -2700,9 +2702,14 @@ mod tests {
             .sign_versioned(content, None, &context)
             .expect("versioned facade remains available");
         assert_eq!(aliased.protocol_version, 2);
-        assert!(matches!(aliased.signature, MajikSignatureRecordInput::V2(_)));
+        assert!(matches!(
+            aliased.signature,
+            MajikSignatureRecordInput::V2(_)
+        ));
 
-        let json = client.sign_to_json(content, None, &context).expect("V2 JSON");
+        let json = client
+            .sign_to_json(content, None, &context)
+            .expect("V2 JSON");
         assert_eq!(json["version"], 2);
         let serialized = client
             .sign_and_serialize(content, None, &context)
