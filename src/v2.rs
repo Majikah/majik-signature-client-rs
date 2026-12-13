@@ -127,7 +127,7 @@ pub enum VersionedFileSignOptions {
 
 impl Default for VersionedFileSignOptions {
     fn default() -> Self {
-        Self::V2(Box::new(SignFileV2Options::default()))
+        Self::V2(Box::default())
     }
 }
 
