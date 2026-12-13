@@ -1394,6 +1394,59 @@ mod tests {
         assert!(results.is_empty());
     }
 
+
+    #[test]
+    fn versioned_content_api_defaults_to_v2_and_supports_explicit_v1() {
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let content = b"Versioned API dispatch integration test";
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("Versioned API"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+        let context = OpContext::default();
+
+        let v2 = client
+            .sign_versioned(content, None, &context)
+            .expect("omitted protocol selection should sign with V2");
+        assert_eq!(v2.protocol_version, 2);
+        assert!(matches!(v2.signature, MajikSignatureRecordInput::V2(_)));
+        assert!(v2.content_hash_algorithm.is_some());
+        assert!(!v2.serialize().expect("V2 record should serialize").is_empty());
+        let verified_v2 = client
+            .verify_versioned(content, &v2.signature, None, None, &context)
+            .expect("V2 record should dispatch to V2 verification");
+        assert_eq!(verified_v2.protocol_version(), 2);
+        assert!(verified_v2.is_valid());
+
+        let v1 = client
+            .sign_versioned(
+                content,
+                Some(&VersionedSignOptions::V1(None)),
+                &context,
+            )
+            .expect("explicit V1 selection should preserve legacy signing");
+        assert_eq!(v1.protocol_version, 1);
+        assert!(matches!(v1.signature, MajikSignatureRecordInput::V1(_)));
+        assert!(v1.content_hash_algorithm.is_none());
+        assert!(!v1.serialize().expect("V1 record should serialize").is_empty());
+        let verified_v1 = client
+            .verify_versioned(content, &v1.signature, None, None, &context)
+            .expect("V1 record should dispatch to V1 verification");
+        assert_eq!(verified_v1.protocol_version(), 1);
+        assert!(verified_v1.is_valid());
+    }
+
     #[test]
     fn v2_sign_and_verify_record_algorithm_tagged_history() {
         use majik_key::MnemonicLanguage;
