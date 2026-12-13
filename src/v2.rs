@@ -200,22 +200,19 @@ fn record_v2_file_verification_history(
     note.sealed = if detached {
         envelope.is_some_and(|value| value.seal.is_some())
     } else {
-        !verification.seal_integrity.valid
-            || envelope.is_some_and(|value| value.seal.is_some())
+        !verification.seal_integrity.valid || envelope.is_some_and(|value| value.seal.is_some())
     };
     note.tsa = envelope.is_some_and(|value| {
-        value.signatures.iter().any(|signature| signature.tsa.is_some())
+        value
+            .signatures
+            .iter()
+            .any(|signature| signature.tsa.is_some())
     });
     note.digest_algorithm = Some(digest.alg.clone());
     note.digest_entry = Some(digest.clone());
 
     let fingerprint = client.active_fingerprint();
-    client.note_history(
-        fingerprint.as_deref(),
-        note,
-        &digest.hash,
-        None,
-    );
+    client.note_history(fingerprint.as_deref(), note, &digest.hash, None);
 }
 
 impl SignatureClient {
@@ -486,12 +483,7 @@ impl SignatureClient {
         envelope: &EnvelopeInputV2,
         options: Option<&VerifyFileV2Options>,
     ) -> Result<FileVerificationV2> {
-        self.verify_file_detached_v2_with_context(
-            file,
-            envelope,
-            options,
-            &OpContext::default(),
-        )
+        self.verify_file_detached_v2_with_context(file, envelope, options, &OpContext::default())
     }
 
     /// Verify detached V2 evidence and record the aggregate verification outcome.
