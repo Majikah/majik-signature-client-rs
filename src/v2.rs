@@ -1873,6 +1873,8 @@ mod tests {
             assert_eq!(entry.operation.digest, detached_hash.hash);
         }
 
+    }
+
     #[test]
     fn versioned_file_facade_defaults_to_v2_and_dispatches_explicit_v1() {
         use majik_key::MnemonicLanguage;
@@ -1965,6 +1967,5 @@ mod tests {
             .expect("V1 detached envelope should select V1 verification");
         assert_eq!(verified_detached_v1.protocol_version(), 1);
         assert!(verified_detached_v1.is_valid());
-    }
     }
 }
