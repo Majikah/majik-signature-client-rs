@@ -670,6 +670,20 @@ impl SignatureClient {
         self.sign_session_file_v2(file, options, context)
     }
 
+    /// Sign multiple files into a V2 MJKSMAP or separate V2 detached sidecars.
+    ///
+    /// This is the unsuffixed V2-default counterpart to the explicit
+    /// `sign_batch_detached_v2` method. Legacy V1 MJKSMAP signing remains
+    /// available as `sign_batch_detached_v1`.
+    pub fn sign_batch_detached(
+        &mut self,
+        files: &[majik_signature::BatchFileInputV2],
+        options: Option<&majik_signature::BatchSignOptionsV2>,
+        context: &OpContext,
+    ) -> Result<majik_signature::BatchSignResultV2> {
+        self.sign_batch_detached_v2(files, options, context)
+    }
+
     /// Sign a batch of files using V2 by default.
     ///
     /// Each item has independent V2 file-signing options and failures are isolated.
