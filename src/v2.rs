@@ -9,7 +9,10 @@ use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
 use majik_signature::core::signature::SignatureHandlerRegistry;
 use majik_signature::protocol::v1::signature::MajikSignature as MajikSignatureV1;
-use majik_signature::protocol::v2::types::{IntegrityResultV2, MultiSigEnvelopeV2JSON};
+use majik_signature::protocol::v2::envelope::MajikSignatureEnvelopeV2;
+use majik_signature::protocol::v2::types::{
+    IntegrityResultV2, MajikTimestampV2, MultiSigEnvelopeV2JSON,
+};
 use majik_signature::{
     CanSignResultV2, EnvelopeInfoV2, EnvelopeInput, EnvelopeInputV2, ExpectedSignerInput,
     ExpectedSignerV2, FileVerificationV2, MajikSignature as SignatureCore,
@@ -131,18 +134,29 @@ impl Default for VersionedFileSignOptions {
     }
 }
 
+/// V2 detached-file signing options, including optional TSA attachment.
+#[derive(Debug, Clone, Default)]
+pub struct VersionedDetachedFileSignOptionsV2 {
+    /// V2 file format, algorithms, signer policy, and revision options.
+    pub options: SignFileV2Options,
+    /// Optional V2 timestamp token to attach to the new signer record.
+    pub tsa: Option<MajikTimestampV2>,
+    /// Independently trusted TSA signer used to validate the token before attachment.
+    pub trusted_tsa_signer: Option<ExpectedSignerV2>,
+}
+
 /// Detached-file signing options for the version-neutral client facade.
 #[derive(Debug, Clone)]
 pub enum VersionedDetachedFileSignOptions {
     /// Explicit legacy V1 detached-file options.
     V1(SignDetachedFileOptions),
-    /// Current V2 detached-file options.
-    V2(SignFileV2Options),
+    /// Current V2 options, with optional timestamp attachment.
+    V2(Box<VersionedDetachedFileSignOptionsV2>),
 }
 
 impl Default for VersionedDetachedFileSignOptions {
     fn default() -> Self {
-        Self::V2(SignFileV2Options::default())
+        Self::V2(Box::default())
     }
 }
 
@@ -547,7 +561,13 @@ impl SignatureClient {
                 .sign_file_detached(file, &options, context)
                 .map(VersionedDetachedFileSignResult::V1),
             VersionedDetachedFileSignOptions::V2(options) => self
-                .sign_file_detached_v2(file, &options, context)
+                .sign_file_detached_v2_with_tsa(
+                    file,
+                    &options.options,
+                    options.tsa.as_ref(),
+                    options.trusted_tsa_signer.as_ref(),
+                    context,
+                )
                 .map(VersionedDetachedFileSignResult::V2),
         }
     }
@@ -905,17 +925,46 @@ impl SignatureClient {
         options: &SignFileV2Options,
         ctx: &OpContext,
     ) -> Result<SignFileDetachedV2Result> {
+        self.sign_file_detached_v2_with_tsa(file, options, None, None, ctx)
+    }
+
+    /// Create detached V2 evidence and optionally attach a trusted V2 TSA token.
+    ///
+    /// The TSA-bearing signature replaces this signer's earlier record in the
+    /// envelope, and the returned detached container and encrypted history payload
+    /// both contain the updated envelope.
+    pub fn sign_file_detached_v2_with_tsa(
+        &mut self,
+        file: &[u8],
+        options: &SignFileV2Options,
+        tsa: Option<&MajikTimestampV2>,
+        trusted_tsa_signer: Option<&ExpectedSignerV2>,
+        ctx: &OpContext,
+    ) -> Result<SignFileDetachedV2Result> {
         let algorithms = selected_algorithms(options.algorithms.as_deref());
         let required_keys = required_key_ids(&algorithms)?;
         let signed = self.with_signing_key_for_key_ids(
             ctx.account_id.as_deref(),
             true,
             &required_keys,
-            |key| Ok(SignatureCore::sign_file_detached(file, key, Some(options))?),
+            |key| {
+                let mut result = SignatureCore::sign_file_detached(file, key, Some(options))?;
+                if let Some(timestamp) = tsa {
+                    let signature = result
+                        .signature
+                        .with_tsa(timestamp.clone(), trusted_tsa_signer)?;
+                    let envelope = MajikSignatureEnvelopeV2::from_json(result.envelope.clone())?
+                        .with_signature(&signature)?;
+                    result.mjksig = envelope.to_mjksig_bytes()?;
+                    result.signature = signature;
+                    result.envelope = envelope.to_json();
+                }
+                Ok(result)
+            },
         );
         let (result, signing_ctx) = self.report("signFileDetachedV2", signed)?;
         let signature = result.signature.to_json();
-        let envelope = signing_ctx.identity.map(|identity| LogEnvelope {
+        let history_envelope = signing_ctx.identity.map(|identity| LogEnvelope {
             data: result.mjksig.clone(),
             identity,
         });
@@ -926,7 +975,7 @@ impl SignatureClient {
             ctx,
             result.envelope.signatures.len(),
             true,
-            envelope,
+            history_envelope,
         )?;
         Ok(result)
     }
