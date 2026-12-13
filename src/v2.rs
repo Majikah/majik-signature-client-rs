@@ -1303,5 +1303,43 @@ mod tests {
             assert_eq!(entry.operation.digest_entry.as_ref(), Some(&file_hash));
             assert_eq!(entry.operation.digest, file_hash.hash);
         }
+
+        let detached_content = b"V2 detached file verification history test";
+        let detached_signed = client
+            .sign_file_detached_v2(
+                detached_content,
+                &file_options,
+                &OpContext::default(),
+            )
+            .expect("detached V2 file signing should succeed");
+        let detached_input =
+            EnvelopeInputV2::Json(Box::new(detached_signed.envelope.clone()));
+        let detached_verified = client
+            .verify_file_detached_v2(
+                &detached_signed.blob,
+                &detached_input,
+                Some(&verify_options),
+            )
+            .expect("detached V2 file verification should complete");
+        assert!(detached_verified.valid);
+
+        let detached_hash = detached_signed.signature.to_json().content_hash;
+        let detached_reference = format!("{}:{}", detached_hash.alg, detached_hash.hash);
+        let history = client.list_history_for_active_account();
+        for history_type in [HistoryType::Sign, HistoryType::Verify] {
+            let entry = history
+                .iter()
+                .find(|entry| {
+                    entry.reference_id == detached_reference && entry.history_type == history_type
+                })
+                .expect("detached V2 file operation should be recorded");
+            assert!(entry.operation.detached);
+            assert_eq!(
+                entry.operation.digest_algorithm.as_deref(),
+                Some(detached_hash.alg.as_str())
+            );
+            assert_eq!(entry.operation.digest_entry.as_ref(), Some(&detached_hash));
+            assert_eq!(entry.operation.digest, detached_hash.hash);
+        }
     }
 }
