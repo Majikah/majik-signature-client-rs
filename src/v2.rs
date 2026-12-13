@@ -2414,9 +2414,9 @@ mod tests {
 
     #[test]
     fn versioned_file_verification_resolves_account_key_and_contact() {
+        use crate::contacts::majik_contact::{MajikContactData, X25519RawKey};
         use base64::engine::general_purpose::STANDARD;
         use base64::Engine as _;
-        use crate::contacts::majik_contact::{MajikContactData, X25519RawKey};
         use majik_key::MnemonicLanguage;
 
         const MNEMONIC: &str =
@@ -2476,14 +2476,18 @@ mod tests {
                 ),
                 meta: None,
                 majikah_registered: None,
-                ed_public_key_base64: Some(STANDARD.encode(
-                    key.get_public_key(KeyId::Ed25519)
-                        .expect("Ed25519 public key should exist"),
-                )),
-                ml_dsa_public_key_base64: Some(STANDARD.encode(
-                    key.get_public_key(KeyId::MlDsa87)
-                        .expect("ML-DSA public key should exist"),
-                )),
+                ed_public_key_base64: Some(
+                    STANDARD.encode(
+                        key.get_public_key(KeyId::Ed25519)
+                            .expect("Ed25519 public key should exist"),
+                    ),
+                ),
+                ml_dsa_public_key_base64: Some(
+                    STANDARD.encode(
+                        key.get_public_key(KeyId::MlDsa87)
+                            .expect("ML-DSA public key should exist"),
+                    ),
+                ),
             })
             .expect("test contact should be valid")
         };
@@ -2491,12 +2495,7 @@ mod tests {
             .add_contact(contact)
             .expect("test contact should be stored");
         let contact_result = client
-            .verify_file_versioned_for_contact(
-                signed_v2.blob(),
-                "local-v2-contact",
-                None,
-                &context,
-            )
+            .verify_file_versioned_for_contact(signed_v2.blob(), "local-v2-contact", None, &context)
             .expect("V2 contact verification should succeed");
         assert_eq!(contact_result.protocol_version(), 2);
         assert!(contact_result.is_valid());
@@ -2514,12 +2513,7 @@ mod tests {
         assert_eq!(account_v1.protocol_version(), 1);
         assert!(account_v1.is_valid());
         let contact_v1 = client
-            .verify_file_versioned_for_contact(
-                signed_v1.blob(),
-                "local-v2-contact",
-                None,
-                &context,
-            )
+            .verify_file_versioned_for_contact(signed_v1.blob(), "local-v2-contact", None, &context)
             .expect("V1 contact verification should succeed");
         assert_eq!(contact_v1.protocol_version(), 1);
         assert!(contact_v1.is_valid());
