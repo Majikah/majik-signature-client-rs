@@ -1763,6 +1763,39 @@ mod tests {
             .expect("V2 record should dispatch to V2 verification");
         assert_eq!(verified_v2.protocol_version(), 2);
         assert!(verified_v2.is_valid());
+        let metadata_only_options = VersionedFileSignOptions::V2(Box::new(
+            VersionedFileSignOptionsV2 {
+                options: SignFileV2Options::default(),
+                save_history_payload: Some(false),
+            },
+        ));
+        let metadata_only_signed = client
+            .sign_file_versioned(file, Some(&metadata_only_options), &context)
+            .expect("versioned V2 signing should support metadata-only history");
+        let metadata_only_hash = match &metadata_only_signed {
+            VersionedFileSignResult::V2(result) => result.signature.to_json().content_hash,
+            VersionedFileSignResult::V1(_) => unreachable!("V2 options must select V2"),
+        };
+        let metadata_only_reference = format!(
+            "{}:{}",
+            metadata_only_hash.alg,
+            metadata_only_hash.hash
+        );
+        let metadata_only_entry = client
+            .list_history_for_active_account()
+            .into_iter()
+            .rev()
+            .find(|entry| {
+                entry.reference_id == metadata_only_reference
+                    && entry.history_type == HistoryType::Sign
+            })
+            .expect("metadata-only V2 file history entry should exist");
+        assert!(metadata_only_entry.data.is_none());
+        assert!(metadata_only_entry.file_json.is_none());
+        assert_eq!(
+            metadata_only_entry.operation.digest_entry.as_ref(),
+            Some(&metadata_only_hash)
+        );
 
         let v1 = client
             .sign_versioned(content, Some(&VersionedSignOptions::V1(None)), &context)
