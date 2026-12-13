@@ -47,6 +47,8 @@ pub mod stamps_api;
 pub mod streaming;
 /// Timestamp-authority integration models and helpers.
 pub mod tsa;
+/// Current V2-first signing, verification, and envelope APIs.
+pub mod v2;
 
 /// Public backup snapshots and backup format descriptors.
 pub use backup::{AppDataSnapshot, BackupType, ContactManagerSnapshot};
@@ -79,6 +81,14 @@ pub use streaming::{
     write_atomic_bytes, write_atomic_with, BatchStreamingFileOptions, OpenedStreamFile,
     StreamingBatchPathInput, StreamingBatchProgress, StreamingDetachedSignResult,
     StreamingEmbeddedSignResult, StreamingFileOptions, StreamingOutput,
+};
+/// V2 signer references and signing results.
+pub use v2::{
+    BatchSignFileInputV2, BatchSignFileOutputV2, BatchVerifyFileInput, BatchVerifyFileOutput,
+    SealV2Result, SignV2Result, SignerRefV2, VersionedDetachedFileSignOptions,
+    VersionedDetachedFileSignOptionsV2, VersionedFileEnvelopeInput, VersionedFileSignOptions,
+    VersionedFileSignOptionsV2, VersionedFileSignResult, VersionedFileVerifyOptions,
+    VersionedFileVerifyResult, VersionedSignOptions, VersionedSignResult, VersionedVerifyResult,
 };
 
 /// Contact manager compatibility namespace.

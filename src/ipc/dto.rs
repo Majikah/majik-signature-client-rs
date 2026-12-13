@@ -3,8 +3,8 @@
 
 use crate::contacts;
 use crate::contacts::majik_contact::{
-    MajikContactMeta, PartialMajikContactGroupMeta, SerializedMajikContact,
-    SerializedMajikContactGroup,
+    MajikContactMeta, PartialMajikContactGroupMeta, SerializedMajikContactGroup,
+    SerializedMajikContactV2,
 };
 use jiff::Timestamp;
 use majik_signature::{
@@ -735,7 +735,7 @@ pub struct StampInspectDto {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppDataSummaryDto {
-    pub contacts: Vec<SerializedMajikContact>,
+    pub contacts: Vec<SerializedMajikContactV2>,
     pub groups: Vec<SerializedMajikContactGroup>,
     pub stamps: Vec<StampMeta>,
     pub preferences: Option<UserAppPreferences>,

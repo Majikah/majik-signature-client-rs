@@ -9,9 +9,10 @@ use crate::contacts::majik_contact::MajikContact;
 use jiff::Timestamp;
 use majik_file::MajikFileIdentity;
 use majik_key::{KeyId, MajikKey};
+use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
-    base64_to_bytes, ExpectedSigner, MajikSignature, MajikSignatureJSON, MajikSignerPublicKeys,
-    SignOptions, VerificationResult,
+    base64_to_bytes, ExpectedSigner, MajikHashJSON, MajikSignatureJSON, MajikSignatureV2JSON,
+    MajikSignerPublicKeys, SignOptions, VerificationResult,
 };
 use serde::Serialize;
 
@@ -66,23 +67,55 @@ pub struct SignResult {
 }
 
 #[derive(Debug, Clone, Serialize)]
+#[serde(untagged)]
+pub enum SignEventSignature {
+    V1(MajikSignatureJSON),
+    V2(MajikSignatureV2JSON),
+}
+
+#[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SignEventPayload {
-    pub signature: MajikSignatureJSON,
+    /// V1 or V2 JSON record. The wire shape is the record itself, without a wrapper.
+    pub signature: SignEventSignature,
     pub signer_id: String,
+    /// Compatibility digest string. For V2 this is the raw hex digest.
     pub content_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_hash_algorithm: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_hash_entry: Option<MajikHashJSON>,
     pub timestamp: String,
     pub content_type: Option<String>,
+    pub protocol_version: u8,
 }
 
 impl From<&SignResult> for SignEventPayload {
-    fn from(r: &SignResult) -> Self {
+    fn from(result: &SignResult) -> Self {
         Self {
-            signature: r.signature.to_json(),
-            signer_id: r.signer_id.clone(),
-            content_hash: r.content_hash.clone(),
-            timestamp: r.timestamp.clone(),
-            content_type: r.content_type.clone(),
+            signature: SignEventSignature::V1(result.signature.to_json()),
+            signer_id: result.signer_id.clone(),
+            content_hash: result.content_hash.clone(),
+            content_hash_algorithm: None,
+            content_hash_entry: None,
+            timestamp: result.timestamp.clone(),
+            content_type: result.content_type.clone(),
+            protocol_version: 1,
+        }
+    }
+}
+
+impl From<&crate::v2::SignV2Result> for SignEventPayload {
+    fn from(result: &crate::v2::SignV2Result) -> Self {
+        Self {
+            signature: SignEventSignature::V2(result.signature.clone()),
+            signer_id: result.signer_id.clone(),
+            content_hash: result.content_hash.hash.clone(),
+            content_hash_algorithm: Some(result.content_hash.alg.clone()),
+            content_hash_entry: Some(result.content_hash.clone()),
+            timestamp: result.timestamp.clone(),
+            content_type: result.content_type.clone(),
+            protocol_version: result.protocol_version,
         }
     }
 }
@@ -193,6 +226,8 @@ pub(crate) struct OpNote<'a> {
     pub tsa: bool,
     pub signer_count: Option<u32>,
     pub valid: Option<bool>,
+    pub digest_algorithm: Option<String>,
+    pub digest_entry: Option<MajikHashJSON>,
 }
 
 impl<'a> OpNote<'a> {
@@ -211,6 +246,8 @@ impl<'a> OpNote<'a> {
             tsa: false,
             signer_count: None,
             valid: None,
+            digest_algorithm: None,
+            digest_entry: None,
         }
     }
 }
@@ -310,6 +347,27 @@ impl SignatureClient {
         want_identity: bool,
         f: impl FnOnce(&MajikKey) -> Result<T>,
     ) -> Result<(T, SigningCtx)> {
+        self.with_signing_key_for_key_ids(
+            account_id,
+            want_identity,
+            &[KeyId::Ed25519, KeyId::MlDsa87],
+            f,
+        )
+    }
+
+    /// Run a signing operation with the account unlocked and only the selected
+    /// signing-key families required by the caller's protocol profile.
+    ///
+    /// This keeps V2 algorithm agility from forcing the legacy Ed25519 +
+    /// ML-DSA-87 pair on callers who explicitly selected another registered
+    /// signature algorithm set.
+    pub(crate) fn with_signing_key_for_key_ids<T>(
+        &mut self,
+        account_id: Option<&str>,
+        want_identity: bool,
+        required_keys: &[KeyId],
+        f: impl FnOnce(&MajikKey) -> Result<T>,
+    ) -> Result<(T, SigningCtx)> {
         let id = self.resolve_account_id(account_id)?;
         self.keys.ensure_identity_unlocked(&id)?;
         self.signing_session_depth += 1;
@@ -317,10 +375,9 @@ impl SignatureClient {
             let key = self.keys.key_manager().get(&id).ok_or_else(|| {
                 SignatureClientError::Invalid(format!("Account not found in keystore: \"{id}\""))
             })?;
-            if !key.has_keys(&[KeyId::Ed25519, KeyId::MlDsa87]) {
+            if !key.has_keys(required_keys) {
                 return Err(SignatureClientError::Invalid(
-                    "This account has no signing keys. Re-import via \
-                     importAccountFromMnemonicBackup() to upgrade it."
+                    "This account does not contain all signing keys required by the selected signature algorithms."
                         .into(),
                 ));
             }
@@ -365,6 +422,8 @@ impl SignatureClient {
             note.source,
             SignatureOperation {
                 digest: digest.to_string(),
+                digest_algorithm: note.digest_algorithm.clone(),
+                digest_entry: note.digest_entry.clone(),
                 detached: note.detached,
                 sealed: note.sealed,
                 tsa: note.tsa,
@@ -442,7 +501,7 @@ impl SignatureClient {
         Ok(MajikSignature::expected_signer_from_key(key)?)
     }
 
-    fn contact_to_expected_signer(contact: &MajikContact) -> Result<ExpectedSigner> {
+    pub(crate) fn contact_to_expected_signer(contact: &MajikContact) -> Result<ExpectedSigner> {
         if contact.ed_public_key_base64().is_empty()
             || contact.ml_dsa_public_key_base64().is_empty()
         {
@@ -458,7 +517,7 @@ impl SignatureClient {
         })
     }
 
-    fn contact_to_public_keys(contact: &MajikContact) -> Result<MajikSignerPublicKeys> {
+    pub(crate) fn contact_to_public_keys(contact: &MajikContact) -> Result<MajikSignerPublicKeys> {
         if contact.ed_public_key_base64().is_empty()
             || contact.ml_dsa_public_key_base64().is_empty()
         {
@@ -649,7 +708,7 @@ impl SignatureClient {
             result,
             signer_label,
         };
-        self.emit(SigOnlyEvent::Verify(verified.clone()));
+        self.emit(SigOnlyEvent::Verify(verified.clone().into()));
         if let Some(hash) = verified
             .result
             .content_hash
@@ -658,7 +717,11 @@ impl SignatureClient {
         {
             let fp = self.active_fingerprint();
             let mut note = OpNote::new(&hash, HistoryType::Verify, source);
-            note.status = HistoryStatus::Success;
+            note.status = if verified.result.valid {
+                HistoryStatus::Success
+            } else {
+                HistoryStatus::Failed
+            };
             note.valid = Some(verified.result.valid);
             self.note_history(fp.as_deref(), note, &hash, None);
         }

@@ -4,7 +4,7 @@
 //! deterministic stored ZIP with a fixed DOS timestamp. This module reproduces that layout
 //! while staging entry contents and the central directory on disk.
 
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -291,6 +291,53 @@ fn validate_zip_directory(source: &OpenedStreamFile) -> Result<()> {
         return Err(SignatureClientError::Invalid(
             "ZIP central directory extends beyond the end record".into(),
         ));
+    }
+
+    // Scan the raw central-directory records before ZipArchive builds its name index.
+    // Some ZIP readers collapse duplicate names during indexing, which would otherwise
+    // make a duplicate-entry archive appear canonicalizable when it is not.
+    let directory_len = usize::try_from(directory_size).map_err(|_| {
+        SignatureClientError::Invalid("ZIP central directory size is unsupported".into())
+    })?;
+    let directory = read_zip_at(source, directory_offset, directory_len)?;
+    let mut seen_names = HashSet::with_capacity(entry_count as usize);
+    let mut cursor = 0usize;
+    for _ in 0..entry_count {
+        let fixed_end = cursor.checked_add(46).ok_or_else(|| {
+            SignatureClientError::Invalid("ZIP central-directory offset overflowed".into())
+        })?;
+        if fixed_end > directory.len() || u32_at(&directory, cursor) != 0x0201_4b50 {
+            return Err(SignatureClientError::Invalid(
+                "ZIP central directory contains an invalid or truncated entry".into(),
+            ));
+        }
+
+        let name_len = u16_at(&directory, cursor + 28) as usize;
+        let extra_len = u16_at(&directory, cursor + 30) as usize;
+        let comment_len = u16_at(&directory, cursor + 32) as usize;
+        let entry_len = 46usize
+            .checked_add(name_len)
+            .and_then(|length| length.checked_add(extra_len))
+            .and_then(|length| length.checked_add(comment_len))
+            .ok_or_else(|| {
+                SignatureClientError::Invalid("ZIP central-directory entry size overflowed".into())
+            })?;
+        let entry_end = cursor.checked_add(entry_len).ok_or_else(|| {
+            SignatureClientError::Invalid("ZIP central-directory offset overflowed".into())
+        })?;
+        if entry_end > directory.len() {
+            return Err(SignatureClientError::Invalid(
+                "ZIP central-directory entry is truncated".into(),
+            ));
+        }
+
+        let name = decode_name(&directory[cursor + 46..cursor + 46 + name_len]);
+        if !seen_names.insert(name.clone()) {
+            return Err(SignatureClientError::Invalid(format!(
+                "Office ZIP archive contains duplicate entry name: {name}"
+            )));
+        }
+        cursor = entry_end;
     }
     Ok(())
 }
@@ -750,7 +797,7 @@ fn stage_archive(
     }
 
     let mut entries: Vec<StagedEntry> = Vec::new();
-    let mut positions: HashMap<String, usize> = HashMap::new();
+    let mut seen_names: HashSet<String> = HashSet::new();
     let mut signature_payload = None;
     let mut actual_total = 0u64;
     let mut buffer = vec![0u8; 64 * 1024];
@@ -763,6 +810,12 @@ fn stage_archive(
             })?;
             (decode_name(entry.name_raw()), entry.size())
         };
+
+        if !seen_names.insert(name.clone()) {
+            return Err(SignatureClientError::Invalid(format!(
+                "Office ZIP archive contains duplicate entry name: {name}"
+            )));
+        }
 
         if name == OFFICE_ENTRY {
             if declared_size <= MAX_SIGNATURE_ENTRY_BYTES {
@@ -840,13 +893,7 @@ fn stage_archive(
             size,
             crc32: !crc_state,
         };
-        if let Some(position) = positions.get(&name).copied() {
-            // Match the core ZipEntries.set() behaviour: duplicates replace in their first slot.
-            entries[position] = staged_entry;
-        } else {
-            positions.insert(name, entries.len());
-            entries.push(staged_entry);
-        }
+        entries.push(staged_entry);
     }
     Ok((entries, signature_payload))
 }
@@ -983,6 +1030,41 @@ mod tests {
     use super::*;
 
     #[test]
+    fn office_streaming_rejects_duplicate_entry_names_like_the_core_handler() {
+        let workspace = TempWorkspace::create().unwrap();
+        let mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+        let make_entry = |name: &str, bytes: &[u8], index: usize| {
+            let path = workspace
+                .path()
+                .join(format!("duplicate-entry-{index}.bin"));
+            fs::write(&path, bytes).unwrap();
+            StagedEntry {
+                name: name.to_owned(),
+                path,
+                size: bytes.len() as u64,
+                crc32: crc32(bytes),
+            }
+        };
+        let entries = vec![
+            make_entry("[Content_Types].xml", b"<types/>", 0),
+            make_entry("word/document.xml", b"<first/>", 1),
+            make_entry("word/document.xml", b"<second/>", 2),
+        ];
+        let source_path = workspace.path().join("duplicate.docx");
+        let mut output = File::create(&source_path).unwrap();
+        write_stored_archive(&entries, None, &mut output, &workspace, None).unwrap();
+        output.sync_all().unwrap();
+        drop(output);
+
+        let source = OpenedStreamFile::open(&source_path, Some(mime)).unwrap();
+        assert!(matches!(
+            build_plan(&source, None),
+            Err(SignatureClientError::Invalid(message))
+                if message.contains("duplicate entry name")
+        ));
+    }
+
+    #[test]
     fn office_streaming_canonical_archive_matches_the_core_handler() {
         use super::super::MajikSignature;
 
@@ -1001,9 +1083,8 @@ mod tests {
 
         let entries = vec![
             make_entry("[Content_Types].xml", b"<types/>", 0),
-            make_entry("word/document.xml", b"<old/>", 1),
-            make_entry("word/document.xml", b"<document/>", 2),
-            make_entry("docProps/core.xml", b"<core/>", 3),
+            make_entry("word/document.xml", b"<document/>", 1),
+            make_entry("docProps/core.xml", b"<core/>", 2),
         ];
         let source_path = workspace.path().join("sample.docx");
         let mut source_zip = File::create(&source_path).unwrap();

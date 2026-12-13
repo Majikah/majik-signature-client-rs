@@ -4,7 +4,7 @@
 
 use majik_file::MajikFileIdentity;
 use majik_signature::core::stamp::InspectResult;
-use majik_signature::MajikSignature;
+use majik_signature::protocol::v1::signature::MajikSignature;
 
 use crate::client::SignatureClient;
 use crate::error::{Result, SignatureClientError};

@@ -9,13 +9,16 @@ use majik_signature_client::contacts::majik_contact::{
     SYSTEM_GROUP_ID_BLOCKED, SYSTEM_GROUP_ID_FAVORITES,
 };
 use majik_signature_client::contacts::{
-    init_schema, ContactManager, ContactManagerError, MemoryContactRepo, MemoryGroupRepo,
-    SharedConnection,
+    init_schema, ContactManager, ContactManagerError, ContactManagerJson, MemoryContactRepo,
+    MemoryGroupRepo, SharedConnection,
 };
 use rusqlite::Connection;
 
 fn contact(id: &str, label: &str) -> MajikContact {
     let mut raw = vec![0u8; 32];
+    let ml_key = STANDARD.encode(b"ml-key");
+    let ed_key = STANDARD.encode([0x11u8; 32]);
+    let ml_dsa_key = STANDARD.encode([0x22u8; 64]);
     for (i, b) in id.bytes().enumerate() {
         raw[i % 32] ^= b.wrapping_add(i as u8).wrapping_add(1);
     }
@@ -23,14 +26,14 @@ fn contact(id: &str, label: &str) -> MajikContact {
         id: id.to_string(),
         public_key: X25519RawKey::new(raw),
         fingerprint: format!("fp-{id}"),
-        ml_key: "ml-key".to_string(),
+        ml_key: ml_key.clone(),
         meta: Some(MajikContactMeta {
             label: Some(label.to_string()),
             ..Default::default()
         }),
         majikah_registered: None,
-        ed_public_key_base64: Some("ed".to_string()),
-        ml_dsa_public_key_base64: Some("mldsa".to_string()),
+        ed_public_key_base64: Some(ed_key),
+        ml_dsa_public_key_base64: Some(ml_dsa_key),
     })
     .unwrap()
 }
@@ -286,7 +289,7 @@ fn reads_rows_written_in_the_ts_adapter_shape_and_prunes_orphans() {
     {
         let g = conn.lock().unwrap();
         // Exactly the columns the TS SQLiteContactAdapter writes; JSON as JSON.stringify(toJSON()).
-        let contact_json = r#"{"id":"c1","fingerprint":"fp1","meta":{"label":"Alice","notes":"","blocked":false,"createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z"},"publicKeyBase64":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","mlKey":"mlkey","edPublicKeyBase64":"","mlDsaPublicKeyBase64":""}"#;
+        let contact_json = r#"{"id":"c1","fingerprint":"fp1","meta":{"label":"Alice","notes":"","blocked":false,"createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z"},"publicKeyBase64":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","mlKey":"bWxrZXk=","edPublicKeyBase64":"","mlDsaPublicKeyBase64":""}"#;
         g.execute(
             "INSERT OR REPLACE INTO majik_contacts (id, json, fingerprint, label, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6)",
             rusqlite::params!["c1", contact_json, "fp1", "Alice", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"],
@@ -324,8 +327,9 @@ fn malformed_contact_rows_are_reported_not_fatal() {
     let mut m = ContactManager::with_sqlite(Arc::clone(&conn)).unwrap();
     m.add_contact(contact("good", "Good")).unwrap();
     {
-        // Valid JSON for the row, but an empty public key makes the contact itself invalid.
-        let bad = r#"{"id":"bad","fingerprint":"fpb","meta":{},"publicKeyBase64":"","mlKey":"x"}"#;
+        // The legacy ML-KEM field is valid Base64, but the missing X25519 key makes the contact invalid.
+        let bad =
+            r#"{"id":"bad","fingerprint":"fpb","meta":{},"publicKeyBase64":"","mlKey":"eA=="}"#;
         conn.lock()
             .unwrap()
             .execute(
@@ -353,7 +357,7 @@ fn export_import_json_and_compressed_roundtrip() {
     assert!(r.success, "{}", r.message);
     let imported = dst.get_contact("a").unwrap();
     assert_eq!(imported.fingerprint(), "fp-a");
-    assert_eq!(imported.ml_key(), "ml-key");
+    assert_eq!(imported.ml_key(), STANDARD.encode(b"ml-key"));
     assert_eq!(imported.meta.label.as_deref(), Some("A"));
 
     let mut dst2 = ContactManager::in_memory();
@@ -391,7 +395,7 @@ fn whole_manager_json_roundtrip_and_clear() {
     m.create_group("g", "G", None, Some(vec!["a".into()]))
         .unwrap();
     m.block_contact("b").unwrap();
-    let json = m.to_json();
+    let json = m.to_json().unwrap();
 
     // The wire shape matches the TS ContactManagerJSON.
     let v = serde_json::to_value(&json).unwrap();
@@ -455,4 +459,55 @@ fn group_instances_can_be_added_and_errors_serialise() {
         serde_json::to_string(&e).unwrap(),
         r#"{"kind":"groups","message":"Group \"missing\" not found"}"#
     );
+}
+
+#[test]
+fn contact_manager_json_migrates_legacy_v1_contacts_to_v2() {
+    let legacy = r#"{
+        "contacts": {
+            "contacts": [{
+                "id": "legacy-contact",
+                "fingerprint": "fp-legacy",
+                "meta": {
+                    "label": "Legacy",
+                    "notes": "",
+                    "blocked": false,
+                    "createdAt": "2026-01-01T00:00:00.000Z",
+                    "updatedAt": "2026-01-01T00:00:00.000Z"
+                },
+                "publicKeyBase64": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                "mlKey": "bWxrZXk=",
+                "edPublicKeyBase64": "",
+                "mlDsaPublicKeyBase64": ""
+            }]
+        },
+        "groups": { "groups": [] }
+    }"#;
+
+    let manager: ContactManagerJson =
+        serde_json::from_str(legacy).expect("legacy V1 contact manager JSON should load");
+    let contact = &manager.contacts.contacts[0];
+    assert_eq!(contact.schema_version, 2);
+    assert_eq!(contact.id, "legacy-contact");
+    assert!(contact.keys.iter().any(|entry| entry.id == "pq:ml-kem-768"));
+}
+
+#[test]
+fn contact_card_json_import_rejects_duplicate_object_keys() {
+    let duplicate = r#"{
+        "schemaVersion": 2,
+        "schemaVersion": 2,
+        "id": "card",
+        "label": "Alice",
+        "fingerprint": "fingerprint",
+        "keys": [],
+        "publicKeyBase64": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    }"#;
+
+    let error = majik_signature_client::contacts::codec::contact_from_card_json(duplicate)
+        .expect_err("duplicate contact-card keys must be rejected");
+    assert!(error.to_string().contains("duplicate JSON object key"));
 }

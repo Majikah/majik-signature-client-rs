@@ -2,11 +2,12 @@
 //! verification.
 
 use jiff::Timestamp;
+use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
     BatchFileInput, BatchSignFailure, BatchSignOptions, BatchSignResult, BatchVerifyInput,
     BatchVerifyOptions, BatchVerifySummary, EmbedOptions, EnvelopeInfo, EnvelopeInput,
-    FileVerifyResult, FileVerifyStatus, MajikSignature, MajikSignatureEnvelope, MajikSignatureMap,
-    MjksMapEntry, MjksMapJSON, MjksMapResolveStatus, OrderEntry, OrderOptions, SignDetachedOptions,
+    FileVerifyResult, FileVerifyStatus, MajikSignatureEnvelope, MajikSignatureMap, MjksMapEntry,
+    MjksMapJSON, MjksMapResolveStatus, OrderEntry, OrderOptions, SignDetachedOptions,
     SignatureOrderResult,
 };
 

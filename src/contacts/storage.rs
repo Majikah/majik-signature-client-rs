@@ -2,7 +2,9 @@
 //! The dynamic `query({ where, orderBy })` is intentionally not ported: nothing in the manager
 //! uses it, and building SQL from caller-supplied column names is not worth carrying over.
 
-use majik_contact::{SerializedMajikContact, SerializedMajikContactGroup};
+use majik_contact::{
+    SerializedMajikContactGroup, SerializedMajikContactV2 as SerializedMajikContact,
+};
 
 use super::error::Result;
 

@@ -6,7 +6,8 @@
 //! 2. caller POSTs the request to the TSA and gets a `MajikTimestamp`.
 //! 3. `complete_*`: attach the timestamp (and re-embed, or refresh the envelope).
 
-use majik_signature::{MajikSignature, MajikSignatureEnvelope, MajikTimestamp, MajikTsaRequest};
+use majik_signature::protocol::v1::signature::MajikSignature;
+use majik_signature::{MajikSignatureEnvelope, MajikTimestamp, MajikTsaRequest};
 
 use crate::client::SignatureClient;
 use crate::error::{Result, SignatureClientError};

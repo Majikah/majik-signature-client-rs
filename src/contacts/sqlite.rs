@@ -5,7 +5,10 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use majik_contact::{SerializedMajikContact, SerializedMajikContactGroup};
+use majik_contact::{
+    normalize_serialized_majik_contact_slice, MajikContactMeta, SerializedContactPublicKeyEntry,
+    SerializedMajikContactGroup, SerializedMajikContactV2 as SerializedMajikContact,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::error::{ContactManagerError, Result};
@@ -53,8 +56,69 @@ fn upsert_contact(conn: &Connection, c: &SerializedMajikContact) -> Result<()> {
 }
 
 fn parse_contact(id: &str, json: &str) -> Result<SerializedMajikContact> {
-    serde_json::from_str(json)
-        .map_err(|e| ContactManagerError::Storage(format!("Malformed contact row \"{id}\": {e}")))
+    match normalize_serialized_majik_contact_slice(json.as_bytes()) {
+        Ok(contact) => Ok(contact),
+        // Preserve a syntactically valid but invalid V1 row for the directory's
+        // per-contact validation/reporting path. The strict byte parser has
+        // already rejected duplicate keys and malformed JSON before this
+        // narrowly scoped legacy-key validation fallback is considered.
+        Err(error) if error.to_string().contains("V1 contact legacy key field") => {
+            let raw: serde_json::Value =
+                serde_json::from_slice(json.as_bytes()).map_err(|parse| {
+                    ContactManagerError::Storage(format!("Malformed contact row \"{id}\": {parse}"))
+                })?;
+            let string = |field: &str| {
+                raw.get(field)
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            };
+            let public_key_base64 = string("publicKeyBase64");
+            let ml_key = string("mlKey");
+            let ed_public_key_base64 = string("edPublicKeyBase64");
+            let ml_dsa_public_key_base64 = string("mlDsaPublicKeyBase64");
+            let keys = vec![
+                SerializedContactPublicKeyEntry {
+                    id: "classic:ed25519".into(),
+                    public_key: ed_public_key_base64.clone(),
+                },
+                SerializedContactPublicKeyEntry {
+                    id: "classic:x25519".into(),
+                    public_key: public_key_base64.clone(),
+                },
+                SerializedContactPublicKeyEntry {
+                    id: "pq:ml-dsa-87".into(),
+                    public_key: ml_dsa_public_key_base64.clone(),
+                },
+                SerializedContactPublicKeyEntry {
+                    id: "pq:ml-kem-768".into(),
+                    public_key: ml_key.clone(),
+                },
+            ];
+            let meta = raw
+                .get("meta")
+                .cloned()
+                .and_then(|value| serde_json::from_value::<MajikContactMeta>(value).ok());
+            let majikah_registered = raw
+                .get("majikah_registered")
+                .and_then(serde_json::Value::as_bool);
+            Ok(SerializedMajikContact {
+                schema_version: 2,
+                id: string("id"),
+                fingerprint: string("fingerprint"),
+                keys,
+                meta,
+                majikah_registered,
+                public_key_base64,
+                ml_key,
+                ed_public_key_base64,
+                ml_dsa_public_key_base64,
+            })
+        }
+        Err(error) => Err(ContactManagerError::Storage(format!(
+            "Malformed contact row \"{id}\": {error}"
+        ))),
+    }
 }
 
 impl ContactRepo for SqliteContactRepo {
