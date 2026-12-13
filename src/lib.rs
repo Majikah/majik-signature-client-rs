@@ -8,6 +8,22 @@
 //! The crate is an application-facing integration layer; cryptographic formats,
 //! signature verification, and envelope parsing are implemented by
 //! [`majik_signature`].
+//!
+//! ## Protocol versions
+//!
+//! The crate release version and the on-wire signature protocol version are
+//! independent. This package supports V1 and V2 records. The versioned surface
+//! in [`v2`] defaults to V2, while the original unsuffixed content and file
+//! methods retain their V1-specific types and compatibility behavior.
+//!
+//! ## Trust
+//!
+//! Public keys embedded in an envelope are self-asserted. Use an independently
+//! authenticated key, account, or contact whenever verification must establish
+//! signer identity rather than merely check a signature against an embedded key.
+//!
+//! See the repository README.md and API_REFERENCE.md for onboarding and the
+//! curated public API map.
 
 /// Portable application-data backup and selective restore helpers.
 pub mod backup;
