@@ -1,5 +1,6 @@
-//! File-level operations: embedded and detached signing, verification, chains and revisions,
-//! allowlists, signatories, seals and envelope queries.
+//! Legacy V1 buffered file-signing and verification operations, including chains, revisions,
+//! allowlists, signatories, seals and envelope queries. Unsuffixed V2-default file-signing
+//! methods and version-dispatched verification are implemented in `crate::v2`.
 
 use jiff::Timestamp;
 use majik_signature::protocol::v1::signature::MajikSignature;
@@ -106,8 +107,8 @@ fn first(mut results: Vec<VerificationResult>) -> Result<VerificationResult> {
 impl SignatureClient {
     // ── Sign ─────────────────────────────────────────────────────────────────
 
-    /// Sign `file` and embed the signature in it (or in its fallback container).
-    pub fn sign_file(
+    /// Sign `file` and embed a legacy V1 signature in it (or in its fallback container).
+    pub fn sign_file_v1(
         &mut self,
         file: &[u8],
         options: &SignFileOptions,
@@ -154,8 +155,8 @@ impl SignatureClient {
         self.note_history(Some(&sctx.fingerprint), note, &digest, envelope);
     }
 
-    /// Sign `file` and return the signature as a separate `.mjksig` envelope.
-    pub fn sign_file_detached(
+    /// Sign `file` with legacy V1 and return the signature as a separate `.mjksig` envelope.
+    pub fn sign_file_detached_v1(
         &mut self,
         file: &[u8],
         options: &SignDetachedFileOptions,
@@ -175,11 +176,11 @@ impl SignatureClient {
         Ok(result)
     }
 
-    /// Sign one detached document using the authoritative SignRoom challenge context.
+    /// Sign one detached V1 document using the authoritative SignRoom challenge context.
     ///
     /// The low-level SDK validates and commits the session context and optional revision chain.
     /// Challenge issuance, participant authorization and challenge consumption remain server duties.
-    pub fn sign_session_file(
+    pub fn sign_session_file_v1(
         &mut self,
         file: &[u8],
         options: &SessionFileSignOptions,
@@ -246,8 +247,8 @@ impl SignatureClient {
         self.note_history(Some(&sctx.fingerprint), note, &digest, envelope);
     }
 
-    /// Sign several files under one unlock. Each file succeeds or fails on its own.
-    pub fn batch_sign_files(
+    /// Sign several files using legacy V1 under one unlock. Each file succeeds or fails on its own.
+    pub fn batch_sign_files_v1(
         &mut self,
         files: &[(String, Vec<u8>, Option<String>)],
         options: &SignFileOptions,
@@ -788,7 +789,7 @@ impl SignatureClient {
 
     /// Add this account's signature to a file that already carries others (embedded, multi-sig).
     /// The previous signed file is passed so the version chain extends it.
-    pub fn resign_file(
+    pub fn resign_file_v1(
         &mut self,
         previous_signed_file: &[u8],
         new_file: &[u8],
@@ -797,7 +798,7 @@ impl SignatureClient {
     ) -> Result<SignAndEmbedResult> {
         let mut opts = options.clone();
         opts.prior_signed_file = Some(previous_signed_file.to_vec());
-        self.sign_file(new_file, &opts, ctx)
+        self.sign_file_v1(new_file, &opts, ctx)
     }
 
     /// Everything worth showing about a file's signatures in one call.

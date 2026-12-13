@@ -1,10 +1,15 @@
 [package]
 name = "majik-signature-client"
-version = "1.6.0"
+version = "2.0.0"
 edition = "2021"
 rust-version = "1.92"
-description = "High-level Rust client for Majik Signature account, contact, file-signing, backup, and native streaming workflows."
+description = "High-level Rust client for versioned Majik Signature signing, verification, contacts, persistence, and bounded-memory streaming."
 license = "Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/Majikah/majik-signature-client-rs"
+documentation = "https://docs.rs/majik-signature-client"
+keywords = ["cryptography", "digital-signatures", "file-signing", "post-quantum", "majik"]
+categories = ["cryptography", "authentication", "filesystem"]
 
 [dependencies]
 majik-key-client = "1.4.0"

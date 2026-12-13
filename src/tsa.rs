@@ -1,4 +1,4 @@
-//! Two-step trusted-timestamp flow. The network call to the TSA lives in the caller (TypeScript,
+//! V1-only two-step trusted-timestamp flow. The network call to the TSA lives in the caller (TypeScript,
 //! which holds the session); Rust signs, hands back the request, then finishes with the returned
 //! timestamp:
 //!
@@ -70,13 +70,13 @@ impl SignatureClient {
         self.pending_tsa.retain(|(t, _)| t != token);
     }
 
-    pub fn begin_sign_file_with_tsa(
+    pub fn begin_sign_file_with_tsa_v1(
         &mut self,
         file: &[u8],
         options: &SignFileOptions,
         ctx: &OpContext,
     ) -> Result<(String, MajikTsaRequest)> {
-        let result = self.sign_file(file, options, ctx)?;
+        let result = self.sign_file_v1(file, options, ctx)?;
         let request = result.signature.build_tsa_request_payload();
         let token = self.store_pending(PendingTsa::Embedded {
             signature: result.signature,
@@ -86,7 +86,7 @@ impl SignatureClient {
         Ok((token, request))
     }
 
-    pub fn complete_sign_file_with_tsa(
+    pub fn complete_sign_file_with_tsa_v1(
         &mut self,
         token: &str,
         timestamp: MajikTimestamp,
@@ -107,13 +107,13 @@ impl SignatureClient {
         }
     }
 
-    pub fn begin_sign_file_detached_with_tsa(
+    pub fn begin_sign_file_detached_with_tsa_v1(
         &mut self,
         file: &[u8],
         options: &SignDetachedFileOptions,
         ctx: &OpContext,
     ) -> Result<(String, MajikTsaRequest)> {
-        let result = self.sign_file_detached(file, options, ctx)?;
+        let result = self.sign_file_detached_v1(file, options, ctx)?;
         let request = result.signature.build_tsa_request_payload();
         let token = self.store_pending(PendingTsa::Detached {
             signature: result.signature,
@@ -125,7 +125,7 @@ impl SignatureClient {
 
     /// The envelope was built before the timestamp existed, so it is refreshed with the
     /// timestamp-bearing signature (an upsert by signer id, not a duplicate entry).
-    pub fn complete_sign_file_detached_with_tsa(
+    pub fn complete_sign_file_detached_with_tsa_v1(
         &mut self,
         token: &str,
         timestamp: MajikTimestamp,

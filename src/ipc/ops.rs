@@ -470,7 +470,7 @@ pub fn sign_text(
         valid_until: options.valid_until,
         ..Default::default()
     };
-    let r = c.sign_text(text, Some(&opts), &ctx.to_ctx())?;
+    let r = c.sign_text_v1(text, Some(&opts), &ctx.to_ctx())?;
     Ok(SignTextDto {
         serialized: r.signature.serialize()?,
         signature: r.signature.to_json(),
@@ -560,7 +560,7 @@ fn detached_options(
 pub fn sign_file(c: &mut SignatureClient, a: SignFileArgs) -> Result<SignedFileDto> {
     let file = a.input.load()?;
     let opts = sign_file_options(c, &a.options, file.mime_type.as_deref())?;
-    let r = c.sign_file(&file.bytes, &opts, &a.ctx.to_ctx())?;
+    let r = c.sign_file_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(SignedFileDto {
         file: deliver(r.blob, a.output.as_ref())?,
         signature: r.signature.to_json(),
@@ -575,7 +575,7 @@ pub fn sign_file_detached(
 ) -> Result<DetachedSignedDto> {
     let file = a.input.load()?;
     let opts = detached_options(c, &a.options, file.mime_type.as_deref())?;
-    let r = c.sign_file_detached(&file.bytes, &opts, &a.ctx.to_ctx())?;
+    let r = c.sign_file_detached_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     let envelope = deliver(
         r.envelope.to_mjksig_bytes().into_mjksig()?,
         a.output.as_ref(),
@@ -813,7 +813,7 @@ pub fn sign_session_file(
         message: dto.message,
     };
 
-    let result = c.sign_session_file(&file.bytes, &options, &a.ctx.to_ctx())?;
+    let result = c.sign_session_file_v1(&file.bytes, &options, &a.ctx.to_ctx())?;
     Ok(SessionSignedDto {
         signature: result.signature.to_json(),
         handler: result.handler,
@@ -825,7 +825,7 @@ pub fn resign_file(c: &mut SignatureClient, a: ResignArgs) -> Result<SignedFileD
     let previous = a.previous_signed_file.load()?;
     let new_file = a.new_file.load()?;
     let opts = sign_file_options(c, &a.options, new_file.mime_type.as_deref())?;
-    let r = c.resign_file(&previous.bytes, &new_file.bytes, &opts, &a.ctx.to_ctx())?;
+    let r = c.resign_file_v1(&previous.bytes, &new_file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(SignedFileDto {
         file: deliver(r.blob, a.output.as_ref())?,
         signature: r.signature.to_json(),
@@ -857,7 +857,7 @@ pub fn batch_sign_files(
         }
     }
     let opts = sign_file_options(c, &a.options, None)?;
-    let results = c.batch_sign_files(&batch, &opts, &a.ctx.to_ctx())?;
+    let results = c.batch_sign_files_v1(&batch, &opts, &a.ctx.to_ctx())?;
     for r in results {
         let target = join_output_dir(&a.output_dir, &r.path).map(|p| OutputTarget {
             path: Some(p),
@@ -900,7 +900,7 @@ pub fn batch_sign_files(
 pub fn begin_sign_file_with_tsa(c: &mut SignatureClient, a: SignFileArgs) -> Result<TsaBeginDto> {
     let file = a.input.load()?;
     let opts = sign_file_options(c, &a.options, file.mime_type.as_deref())?;
-    let (token, request) = c.begin_sign_file_with_tsa(&file.bytes, &opts, &a.ctx.to_ctx())?;
+    let (token, request) = c.begin_sign_file_with_tsa_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(TsaBeginDto {
         token,
         tsa_request: request,
@@ -913,7 +913,7 @@ pub fn complete_sign_file_with_tsa(
     timestamp: MajikTimestamp,
     output: Option<&OutputTarget>,
 ) -> Result<SignedFileDto> {
-    let done = c.complete_sign_file_with_tsa(token, timestamp)?;
+    let done = c.complete_sign_file_with_tsa_v1(token, timestamp)?;
     let mime = done
         .signature
         .content_type()
@@ -934,7 +934,7 @@ pub fn begin_sign_file_detached_with_tsa(
     let file = a.input.load()?;
     let opts = detached_options(c, &a.options, file.mime_type.as_deref())?;
     let (token, request) =
-        c.begin_sign_file_detached_with_tsa(&file.bytes, &opts, &a.ctx.to_ctx())?;
+        c.begin_sign_file_detached_with_tsa_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(TsaBeginDto {
         token,
         tsa_request: request,
@@ -947,7 +947,7 @@ pub fn complete_sign_file_detached_with_tsa(
     timestamp: MajikTimestamp,
     output: Option<&OutputTarget>,
 ) -> Result<DetachedSignedDto> {
-    let done = c.complete_sign_file_detached_with_tsa(token, timestamp)?;
+    let done = c.complete_sign_file_detached_with_tsa_v1(token, timestamp)?;
     Ok(DetachedSignedDto {
         envelope: deliver(done.envelope.to_mjksig_bytes().into_mjksig()?, output)?,
         stripped: None,
@@ -1350,7 +1350,7 @@ pub fn sign_batch_detached(
         mode: Some(mode),
         continue_on_error: a.options.continue_on_error,
     };
-    let result = c.sign_batch_detached(&files, &options, &a.ctx.to_ctx())?;
+    let result = c.sign_batch_detached_v1(&files, &options, &a.ctx.to_ctx())?;
     match result {
         BatchSignResult::Map {
             map_blob,
@@ -1403,7 +1403,7 @@ pub fn cosign_mjks_map(c: &mut SignatureClient, a: CosignArgs) -> Result<CosignD
         valid_until: a.valid_until,
         continue_on_error: a.continue_on_error,
     };
-    let r = c.cosign_mjks_map(map, &files, &options, &a.ctx.to_ctx())?;
+    let r = c.cosign_mjks_map_v1(map, &files, &options, &a.ctx.to_ctx())?;
     Ok(CosignDto {
         map: deliver(r.map_blob, a.output.as_ref())?,
         failures: failures(&r.failures),

@@ -1,287 +1,144 @@
 # Majik Signature Client
 
-[![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
+[![Crates.io](https://img.shields.io/crates/v/majik-signature-client)](https://crates.io/crates/majik-signature-client)
+[![Downloads](https://img.shields.io/crates/d/majik-signature-client?label=downloads)](https://crates.io/crates/majik-signature-client)
+[![Documentation](https://docs.rs/majik-signature-client/badge.svg)](https://docs.rs/majik-signature-client)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+![MSRV: 1.92](https://img.shields.io/badge/MSRV-1.92%2B-orange)
 
-[![Crates.io](https://img.shields.io/crates/v/majik-signature-client?logo=rust)](https://crates.io/crates/majik-signature) ![crates downloads](https://img.shields.io/crates/d/majik-signature-client?logo=rust&color=D34516&label=Downloads) [![Socket Badge](https://badge.socket.dev/cargo/package/majik-signature-client)](https://badge.socket.dev/cargo/package/majik-signature-client) [![Documentation](https://docs.rs/majik-signature-client/badge.svg)](https://docs.rs/majik-signature-client) [![License](https://img.shields.io/badge/License-Apache_2.0-D34516.svg)](./LICENSE) ![Rust](https://img.shields.io/badge/Rust-1.92%2B-D34516)
+[![MJKSIG media type](https://img.shields.io/badge/IANA-MJKSIG-green)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksig)
+[![MJKSMAP media type](https://img.shields.io/badge/IANA-MJKSMAP-green)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksmap)
 
-[![IANA MJKSIG](https://img.shields.io/badge/IANA-vnd.majikah.mjksig-green?style=for-the-badge)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksig) [![IANA MJKSMAP](https://img.shields.io/badge/IANA-vnd.majikah.mjksmap-green?style=for-the-badge)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksmap)
+**Majik Signature Client** is the synchronous Rust application layer for [Majik Signature](https://github.com/Majikah/majik-signature-rs). It composes the Majik Key account client with signature-aware contacts, file operations, encrypted stamps, history, preferences, backups, and native-path streaming.
 
-**Majik Signature Client** is the high-level Rust application client for `MajikSignature`. It composes `majik-key-client` through a `KeyClient<SigHooks>` owned by `SignatureClient`; it does not inherit from or extend `MajikKeyClient`.
+The main entry point is `SignatureClient`. It owns a `KeyClient<SigHooks>` and exposes it through `keys()` / `keys_mut()`; Rust composition is used instead of inheritance.
 
-The client combines key-account lifecycle access (`keys()` / `keys_mut()`) with the signature-specific contact directory, stamps, logs, preferences, file operations, and native streaming adapters. It is the Rust counterpart of the TypeScript [@majikah/majik-signature-client](https://www.npmjs.com/package/@majikah/majik-signature-client).
+## Install
 
-## Core Capabilities
-
-* **Integrated Key & Account Management**: Exposes the composed `KeyClient<SigHooks>` for account lifecycle and cryptographic unlocking operations.
-* **Contact & Group Directory**: Utilizes `MajikContactManager` for full contact CRUD operations, including system/user groups, favorites, and blocked lists.
-* **Post-Quantum Signing & Verification**: Provides file signing, detached signing, batch operations, and verification, with public-key resolution from the internal contact directory or active keystore.
-* **Multi-sig & Envelope Sealing**: Built-in support for restricted allowlists (`expectedSigners`), multi-sig pending states, and cryptographic sealing to prevent further modifications to a file.
-* **Encrypted Stamp Assets**: Uses `MajikSignatureStampManager` to securely create, encrypt, and manage reusable assets bound to the user's ML-KEM keys.
-* **Data Backup & Restore**: Export and hydration capabilities for contacts, stamps, and user preferences utilizing `MajikCompressedJSON`.
-
----
-
-## Versioned V2 signature operations
-
-The client provides an explicit V2-first API surface under the `v2` module and as suffixed methods on `SignatureClient`. These methods use the V2 core facade from `majik-signature 2.2.0`, preserve namespaced key identifiers and tagged hash values, and do not flatten signer records into the legacy Ed25519 / ML-DSA-only representation.
-
-The default V2 signing profile is **Ed25519 + ML-DSA-87**. Callers may select other registered signature algorithms through the V2 options. Only signing key families are accepted; KEM and key-agreement identifiers are not used as signature algorithms. When building a signer from a contact without an explicit algorithm subset, the client selects every registered signature algorithm present on that contact; this keeps contact projection crypto-agile without selecting KEM, key-agreement, or wallet keys.
-
-```rust
-use majik_signature::{SignFileV2Options, SignOptionsV2};
-use majik_signature_client::{OpContext, SignatureClient};
-
-let mut client = SignatureClient::in_memory();
-
-// The account must already exist and be unlocked in the composed key client.
-let signed = client.sign_v2(
-    b"Content to sign",
-    Some(&SignOptionsV2::default()),
-    &OpContext::default(),
-)?;
-
-// File signing writes the V2 envelope using the core's format-aware handler.
-let file_options = SignFileV2Options::default();
-let signed_file = client.sign_file_v2(
-    b"file contents",
-    &file_options,
-    &OpContext::default(),
-)?;
-
-// Envelope inspection exposes V2 metadata but does not establish signer trust.
-let info = client.get_v2_envelope_info(
-    &signed_file.blob,
-    Some("text/plain"),
-    false,
-)?;
-let _ = (signed, info);
-# Ok::<(), Box<dyn std::error::Error>>(())
+```sh
+cargo add majik-signature-client
 ```
 
-The V2 client surface includes algorithm-aware signer construction, content and file signing/verification, detached evidence, envelope/policy inspection, allowlists and signatory state, seals, revision-chain and signing-order verification, client-level batch signing and version-aware batch verification, core-native MJKSMAP buffered/streaming batch operations, SignRoom session signing/verification, and TSA token issuance/attachment/verification. The V2 batch-signing fan-out unlocks once, returns one result per input, and records history per successful file; `batch_verify_files` accepts mixed V1/V2 embedded files, applies shared trust options and per-file MIME overrides, preserves input order, and isolates individual failures. MJKSMAP batch signing instead creates one manifest or separate detached sidecars. V2 verification accepts trusted signer inputs explicitly; embedded keys alone are self-asserted and are not an identity trust decision.
+Or declare it in `Cargo.toml`:
 
-**Versioned content API:** `sign_versioned(content, None, context)` defaults to V2 and returns a version-tagged record; pass `Some(&VersionedSignOptions::V1(None))` only when a legacy V1 record is required. `verify_versioned` dispatches from the record's declared version and accepts an optional version-matched `ExpectedSignerInput`. Omitting that trust input verifies against embedded, self-asserted keys only; authenticate the signer independently before treating the result as proof of identity.
-
-```rust
-use majik_signature_client::{OpContext, SignatureClient, VersionedSignOptions};
-
-let context = OpContext::default();
-let signed = client.sign_versioned(b"content", None, &context)?; // V2 by default
-let verified = client.verify_versioned(b"content", &signed.signature, None, None, &context)?;
-assert!(verified.is_valid());
-
-let legacy = client.sign_versioned(
-    b"legacy content",
-    Some(&VersionedSignOptions::V1(None)),
-    &context,
-)?;
+```toml
+[dependencies]
+majik-signature-client = "2.0.0"
 ```
 
-For trusted content verification, use `verify_versioned_with_key`, `verify_versioned_for_account`, or `verify_versioned_for_contact`. These helpers dispatch by the record's version. V2 verification derives the required algorithm-indexed public keys from the record before resolving the key or contact; the V1 branch uses the legacy Ed25519/ML-DSA public-key model. The contact or key still needs to be authenticated independently.
+The minimum supported Rust version is **1.92**.
 
-The versioned embedded-file helpers are `verify_file_versioned_with_key`, `verify_file_versioned_for_account`, and `verify_file_versioned_for_contact`. Detached verification provides the matching `verify_file_detached_versioned_with_key`, `verify_file_detached_versioned_for_account`, and `verify_file_detached_versioned_for_contact` helpers. These resolve only the signer record's declared V2 algorithms and preserve the explicit V1 path. When verification options are omitted, the requested local signer is trusted and other V2 co-signers may be checked using their embedded keys; set `allow_embedded_signers: false` and provide every trusted participant to require independently supplied keys for the complete envelope.
+## Quick start
 
-The client-level verification fan-out is available as `batch_verify_files`. It accepts mixed V1/V2 embedded files, applies shared trust options with per-file MIME overrides, preserves input order, and returns an independent error for each failed item without aborting the batch. V2 outcomes retain the complete per-signer and envelope-integrity result; inspect each FileVerificationV2 result entry when selecting a particular signer. The batch is bounded to 10,000 files.
-
-The client-level fan-out is available as `batch_sign_files_v2` with one `BatchSignFileInputV2` per file. Each entry contains its bytes and an independent `SignFileV2Options`; a failed item returns an error alongside its result slot without aborting the other files. Set `save_history` to `Some(false)` for an item when the signed bytes should not be retained in its encrypted history envelope. For a single embedded file, `sign_file_v2_with_history_payload(file, options, false, context)` likewise preserves the digest/history record while omitting the encrypted file payload.
-
-**Versioned file API:** `sign_file_versioned(file, None, context)` and `sign_file_detached_versioned(file, None, context)` default to V2. Pass `VersionedFileSignOptions::V1(...)` or `VersionedDetachedFileSignOptions::V1(...)` to write a legacy V1 file. For V2 embedded signing, `VersionedFileSignOptions::V2(Box::new(VersionedFileSignOptionsV2 { options, save_history_payload: Some(false) }))` keeps the tagged audit record but omits the encrypted signed-file payload from history; the default is to retain that payload. `verify_file_versioned` detects embedded V1 records and otherwise selects V2; detached verification uses `VersionedFileEnvelopeInput::V1(...)` or `::V2(...)` so the envelope protocol is explicit. With no verification options, both protocol paths verify against embedded self-asserted keys only. Pass independently authenticated trusted signer keys whenever signer identity must be established. For detached V2 TSA attachment, use `VersionedDetachedFileSignOptions::V2(Box::new(VersionedDetachedFileSignOptionsV2 { options, tsa: Some(token), trusted_tsa_signer }))`; the updated signature is written into both the returned `.mjksig` container and the encrypted history payload.
-
-The unsuffixed signing/file methods in this migration branch remain the V1 compatibility surface so existing V1 workflows continue to compile. Use the explicit `*_v2` methods for new V2 workflows. Default unsuffixed API dispatch and complete behavioural parity with the TypeScript client remain migration work; this branch is not yet a claim of full parity or release readiness. For trusted, version-aware file verification, use the local key/account/contact helpers described above; the detached equivalents take an explicit `VersionedFileEnvelopeInput` so no envelope-version guessing or V2-to-V1 fallback is performed.
-
----
-## Bounded-memory file streaming
-
-The `streaming` module adds native-path APIs for large files. Unlike the existing `FileInput::load()` and byte-slice methods, these operations read and write fixed-size chunks and do not materialize the source document as a `Vec<u8>` or base64 payload. The default chunk is 1 MiB; callers can choose 64 KiB–64 MiB, supply an optional maximum input size, cancel between reads, and receive byte progress. Streaming buffer allocation uses fallible reservation and reports the stable `memoryAllocation` error kind so native integrations can downgrade and retry before output publication. By default, no arbitrary total file-size ceiling is imposed on streaming operations.
+This example creates an ephemeral client, generates a mnemonic, creates and unlocks an account, signs content through the unsuffixed API (V2 by default), and verifies against that local account.
 
 ```rust
-use std::sync::atomic::AtomicBool;
-use majik_signature_client::{
-    OpContext, SignDetachedFileOptions, SignatureClient, StreamingFileOptions,
-};
+use std::error::Error;
 
-let cancelled = AtomicBool::new(false);
-let mut stream = StreamingFileOptions {
-    cancellation: Some(&cancelled),
-    ..Default::default()
-};
+use majik_signature_client::{majik_key_client::MnemonicLanguage, OpContext, SignatureClient};
 
-let result = client.sign_file_detached_stream(
-    "./large-video.mov",
-    "./large-video.mov.mjksig",
-    &SignDetachedFileOptions::default(),
-    &OpContext::default(),
-    &mut stream,
-    false, // do not overwrite an existing sidecar
-)?;
-println!("Signed {} bytes", result.source_size_bytes);
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut client = SignatureClient::in_memory();
+
+    // Replace this placeholder with a passphrase collected by your application.
+    let passphrase = "replace-with-a-user-supplied-passphrase";
+
+    let mnemonic = client
+        .keys_mut()
+        .generate_mnemonic(128, MnemonicLanguage::En)?;
+
+    let account = client.keys_mut().create_account(
+        &mnemonic,
+        passphrase,
+        Some("Example account"),
+        None,
+        MnemonicLanguage::En,
+    )?;
+
+    client
+        .keys_mut()
+        .unlock_account(&account.id, passphrase)?;
+
+    let context = OpContext::default();
+
+    // Unsuffixed signing defaults to V2 with the default hybrid profile.
+    let signed = client.sign(b"Hello, Majik!", None, &context)?;
+
+    // Resolve trust from the local account instead of using embedded keys.
+    let verification = client.verify_versioned_for_account(
+        b"Hello, Majik!",
+        &signed.signature,
+        None,
+        None,
+        &context,
+    )?;
+
+    assert!(verification.is_valid());
+    Ok(())
+}
 ```
 
-### Streaming detached batch signing and MJKSMAP verification
+This is a functional example, not a production key-management recipe. Do not hard-code passphrases, log mnemonics, or persist recovery material in application logs or ordinary configuration files. `in_memory()` is volatile: its accounts, contacts, logs, and stamps are lost when the client is dropped.
 
-The 1.6.0 client adds path-backed batch operations that reuse the same format-aware
-canonicalization plans as the single-file streaming APIs. Each input pairs a
-relative `manifest_path` with a native `source_path`; the client opens the
-source, constructs a canonical `RewrittenFileReader`, and passes those readers
-to the core 2.2.0 streaming batch operations.
+A runnable version is kept in [`examples/quickstart.rs`](examples/quickstart.rs).
 
-```rust
-use majik_signature_client::{
-    BatchSignOptions, BatchStreamingFileOptions, OpContext, SignatureClient,
-    StreamingBatchPathInput,
-};
+## Protocol versions and API compatibility
 
-let inputs = vec![
-    StreamingBatchPathInput {
-        manifest_path: "contracts/contract.pdf".into(),
-        source_path: "./files/contract.pdf".into(),
-        mime_type: Some("application/pdf".into()),
-    },
-    StreamingBatchPathInput {
-        manifest_path: "media/demo.mp4".into(),
-        source_path: "./files/demo.mp4".into(),
-        mime_type: Some("video/mp4".into()),
-    },
-];
+There are two independent version numbers:
 
-let mut streaming = BatchStreamingFileOptions::default();
-let result = client.sign_batch_detached_paths_stream(
-    &inputs,
-    &BatchSignOptions::default(),
-    &OpContext::default(),
-    &mut streaming,
-)?;
-```
+- **Crate version** (for example, `2.0.0`) versions this Rust library's public API and package.
+- **Signature protocol version** (V1 or V2) identifies the signature record and wire format being processed.
 
-The result preserves the core `BatchSignResult` modes: one MJKSMAP manifest or
-separate MJKSIG sidecars. Source documents are not returned or materialized.
-Use `write_atomic_bytes()` to publish the small manifest or sidecar bytes when
-a filesystem destination is needed.
+The crate supports both protocol generations. The normal unsuffixed content, buffered-file, batch, and SignRoom session signing methods now use V2:
+ 
+- `sign(..., None, ...)`, `sign_text(..., None, ...)`, `sign_content(...)`, `sign_and_serialize(...)`, `sign_to_json(...)`, and `sign_and_detach(...)` create or serialize V2 records using the default Ed25519 + ML-DSA-87 profile.
+- `sign_file(..., None, ...)` and `sign_file_detached(..., None, ...)` create V2 file records/envelopes.
+- `batch_sign_files(...)` and `sign_session_file(...)` use the V2 client batch and SignRoom session APIs.
+- `sign_batch_detached(...)` creates a V2 MJKSMAP or separate V2 detached sidecars; use `sign_batch_detached_v1(...)` only for legacy V1 MJKSMAP output.
+- Pass `VersionedSignOptions::V1(...)`, `VersionedFileSignOptions::V1(...)`, or `VersionedDetachedFileSignOptions::V1(...)` for legacy V1 output.
+- The prior V1 content, buffered-file, batch, and SignRoom session signing methods remain available with explicit `*_v1` names, including `sign_v1`, `sign_text_v1`, `sign_file_v1`, `sign_file_detached_v1`, `batch_sign_files_v1`, `sign_session_file_v1`, and `sign_batch_detached_v1`.
+- Other V1-only operations use explicit names too: native-path streaming signers end in `_v1`, while `cosign_mjks_map_v1` and the two-step TSA methods ending in `_v1` remain legacy workflows.
+- `verify_versioned(...)` and `verify_file_versioned(...)` dispatch according to the declared record version. Detached verification takes an explicit V1 or V2 envelope input.
+- The older unsuffixed verification functions such as `verify` and `verify_file` are still V1-specific; use version-dispatched verification for V2 records.
 
-Use `verify_mjks_map_paths_stream()` with a `VerifyTarget` containing a trusted
-key, contact, or address. Streaming verification deliberately requires trusted
-public keys; use the existing buffered `verify_mjks_map()` for self-reported
-envelope-key verification. Both streaming operations preserve path-first
-tamper detection and content-hash relocation behavior, support per-file
-progress, maximum input sizes, and cancellation.
+`sign_versioned` and the `*_versioned` file methods remain available as explicit version-dispatch entry points. See [API_REFERENCE.md](API_REFERENCE.md) for the method map and migration notes.
+## Choose the right file API
 
-The supported chunk override range is 64 KiB–64 MiB, matching the core 2.2.0
-contract. The 1 MiB default and 8 MiB automatic core threshold are unchanged.
-
-### Streaming format support
-
-| Operation | Supported content | Notes |
+| Need | Use | Memory behavior |
 |---|---|---|
-| Detached sign / verify | PDF, MP4/MOV, PNG, JPEG, MP3, FLAC, WAV, OOXML/ODF Office files, Matroska/WebM, and formats using the core universal-trailer fallback | Uses each format's existing canonical representation. Large media payloads are hashed in chunks. Office ZIP entries are inflated and staged to disk, then rebuilt into the core deterministic stored-ZIP canonical form. |
-| Embedded sign / verify | PDF | Appends/replaces the Majik PDF signature trailer while streaming the document. |
-| Embedded sign / verify | MP4/MOV | Rewrites only bounded ISO-BMFF moov metadata and streams large media payload boxes unchanged. A final moov after mdat is required when the moov must grow; fast-start layouts with moov before mdat, or later boxes after moov, are rejected rather than risking stale absolute chunk offsets. Containers without moov use the universal trailer. |
-| Embedded sign / verify | PNG/JPEG | Writes Majik's existing PNG iTXt or JPEG APP15 metadata. Image pixel data is streamed unchanged. |
-| Embedded sign / verify | MP3/FLAC/WAV | Rewrites only the bounded ID3, FLAC metadata, or RIFF/INFO metadata. Compressed audio/sample data is streamed unchanged. RF64 WAV is not supported by the existing core WAV format handler and is rejected safely. |
-| Embedded sign / verify | OOXML/ODF Office files | Rebuilds the deterministic canonical ZIP from disk-staged entries and appends/replaces the final majik-signature.json entry. The full uncompressed archive is never materialised in memory. |
-| Embedded sign / verify | Matroska/WebM | Uses the existing universal trailer representation; the EBML/media payload is streamed unchanged. |
+| Sign or verify bytes already in memory | `files` or `v2` methods | Caller owns the input buffer; operations are byte-slice based. |
+| Sign/verify a native file with a format-aware handler and return bytes | Buffered file methods | Uses in-memory byte buffers. |
+| Sign/verify very large files by native path | `streaming` methods | Fixed-size chunks; source file is not converted to a full `Vec<u8>` or Base64 payload. |
+| Sign a file set into an MJKSMAP manifest | `mjks` or V2 streaming batch methods | Buffered and path-backed variants are available. |
 
-The default chunk size is 1 MiB (configurable from 64 KiB to 64 MiB). The default streaming API has no arbitrary total input-size cap for ordinary files; callers can set max_bytes. Format metadata is separately bounded (32 MiB for container metadata and 16 MiB for embedded envelopes). Office ZIP processing retains the core 512 MiB total uncompressed-content ceiling, adds a 32 MiB central-directory safety limit, and caps the embedded signature entry at 8 MiB. Office staging and archive writes remain bounded and observe cancellation; progress callbacks report the canonical content hashing/signing passes rather than a separate ZIP decompression progress stream. These are format-specific safety bounds, not arbitrary caps on standalone large media payloads.
+The current native-path single-file embedded/detached streaming signing APIs are explicitly named `*_v1` because they still use the V1 format and legacy V1 options; they are not silently upgraded by the buffered V2-default APIs. The path-based V1 MJKSMAP batch function is `sign_batch_detached_paths_stream_v1`; the V2 streaming batch API accepts reader inputs through `sign_batch_detached_v2_stream`. The core `majik-signature` crate provides V2 reader-based content signing, while this client exposes a dedicated V2 streaming batch method; the client does not yet provide a V2 format-aware native-path single-file embed/detach operation. Streaming uses a default 1 MiB chunk and supports caller-selected chunks from 64 KiB to 64 MiB. You can set a maximum input size, cancellation flag, and progress callback. Format-aware path streaming covers the implemented PDF, MP4/MOV, PNG/JPEG, MP3, FLAC, WAV, Office/ODF, and Matroska/WebM handlers; unsupported formats or layouts are rejected rather than silently treated as equivalent. See [API_REFERENCE.md](API_REFERENCE.md#6-native-path-streaming) for support notes.
 
-### Path-backed revision signing
+The IPC `FileInput` boundary has its own limits: 1 GiB for a path-backed file by default, 64 MiB for inline Base64 input/output, and a 1 GiB aggregate limit for client IPC batch/revision inputs. These limits do not mean every direct byte-slice API silently reads a path or allocates the same way.
 
-Both embedded and detached signing have explicit *_stream_with_prior variants. They accept native paths for the prior file, verify the previous signature and current revision-chain head using reader-based hashing/verification, and then append the next FileVersion and version-chain commitment. Detached revision signing also requires the prior .mjksig envelope in existing_envelope; the prior file bytes remain path-backed. The byte-array priorFile / priorSignedFile options are intentionally rejected by streaming operations.
+## Storage and lifecycle
 
-MSIX/AppX packages, text/markup formats, and ZIP files that are not recognised as OOXML/ODF Office containers remain explicitly rejected by the streaming API. MSIX packages have separate package-signature semantics; text/markup canonicalisation still requires a dedicated streaming normalizer; generic ZIP formats do not have a supported Majik canonicalisation handler. They remain on legacy APIs where supported, whose byte-slice paths retain the existing 1 GiB in-memory safety ceiling. This PR does not remove that limit globally.
+- **Ephemeral:** `SignatureClient::in_memory()` is useful for tests, demonstrations, and intentionally volatile sessions.
+- **SQLite:** `SignatureClient::with_sqlite(shared_connection)` creates the key, state, contacts, groups, stamp, and log tables on an application-supplied shared SQLite connection. Call `hydrate()` after constructing a persistent client.
+- **Custom repositories:** `SignatureClient::new(...)` accepts the key/state repositories and contact, history, activity, and stamp managers for custom storage integrations.
 
-The crate's minimum supported Rust version is 1.92, matching the current dependency graph. CI checks Linux, Windows, and the declared Rust 1.92 minimum.
+Account creation, import, unlock, lock, and active-account operations are exposed through `client.keys_mut()`. Contact access that needs direct manager queries is available through `client.with_contacts(|contacts| ...)`.
 
+## Verification and trust
 
-Streaming operations record signature/history metadata but intentionally do not copy a multi-gigabyte source into the encrypted history blob. The new APIs are additive. Tauri command exposure, progress events, cancellation commands, and desktop integration belong in the subsequent plugin/application changes.
----
+A valid signature proves that the supplied signature verifies for the public key used in verification. It does **not** establish that the key belongs to a claimed person or organization.
 
-| Module | What it covers |
-|---|---|
-| `client` | construction (`in_memory`, `with_sqlite`), TS-order hydration, preferences, logs, own-account meta, contact + group API with events and audit entries |
-| `signing` | `with_signing_key`, signing sessions, signer resolution, content sign/verify |
-| `files` | embedded/detached byte-slice signing, batch signing, verification, revisions, seals, allowlists, signatories, envelope info |
-| `streaming` | path-backed detached / embedded signing, bounded-memory media and Office ZIP canonicalisation, and path-backed revisions |
-| `mjks` | `.mjksmap` read/describe/sign/cosign/verify, signing-order verification |
-| `stamps`, `stamps_api` | encrypted stamps (`MajikFile` envelopes), repositories (`majik_signature_stamps`), manager, client API |
-| `backup` | `STMP` / `MJKC` / `MJKA` backups (magic header + `majik-cjson`), read / restore / selective restore |
-| `logs`, `prefs`, `events`, `hooks`, `shared`, `bus` | history + activity logs, user app preferences, one merged event stream, own-account<->contact sync |
+For identity-sensitive verification, resolve a key or contact from an independently authenticated source and use the trusted-key/account/contact helpers. The convenience versioned verifier can verify against public keys embedded in a record when no trusted signer is supplied; embedded keys are self-asserted and must not be treated as an identity trust decision. For a multi-signer V2 envelope, provide every trusted participant and set `allow_embedded_signers: false` when the complete signer set must be independently trusted.
 
-### Rust API shape and compatibility
+The crate is an application integration layer, not a replacement for host authorization, secure secret input, encrypted-at-rest storage, OS sandboxing, or an independent cryptographic audit.
 
-The Rust client keeps the existing unsuffixed sign / verify and file methods on their V1 behavior for this 1.x release. Use the additive versioned facade (V2 by default) or explicit *_v2 methods for crypto-agile operations. A future major 2.0 release can revisit the unsuffixed defaults; this dependency and feature update does not silently change them.
+## Documentation
 
-Contact and group queries are provided by the underlying ContactManager through SignatureClient::with_contacts, rather than duplicated as dozens of top-level wrappers. For example, an owned contact snapshot can be retrieved with:
-
-```rust
-let contact = client.with_contacts(|contacts| {
-    contacts.get_contact_by_address(address).cloned()
-})?;
-```
-
-The manager also provides multi-ID/public-key lookup, list filters, group membership, favorites, and blocked-contact operations. Clone borrowed records inside the closure so they do not outlive the contacts lock. The ipc module is a separate transport-agnostic host adapter; the canonical V2 APIs live on SignatureClient and can be bound by a Tauri/plugin layer without making the core client depend on a specific transport.
-
-
-
-## Client-side batch input bounds
-
-The 1.6.0 native batch adapter performs a complete metadata preflight before opening source files:
-
-- A batch contains 1–10,000 files, matching the core MJKSMAP entry limit.
-- Manifest paths are limited to 4,096 UTF-16 code units. Control/bidi characters, traversal segments, and duplicate paths after core-compatible normalization are rejected.
-- Optional MIME overrides are limited to 1,024 UTF-16 code units and reject control characters.
-- The chunk override remains 64 KiB–64 MiB (1 MiB default). `max_bytes_per_file` is an optional per-file ceiling checked against both the native source length and canonical streamed input; `None` does not impose an arbitrary total file-size cap.
-- Cancellation is checked during preparation and streaming. Progress callbacks are isolated from panics so a callback cannot unwind through the client; a panicked callback causes the operation to return an error.
-
-The core library remains responsible for MJKSMAP/MJKSIG envelope parsing, canonical signature validation, stream hashing, and cryptographic verification. Adapter tests focus on native-path preparation and caller-controlled metadata, not duplicate cryptographic parser test vectors.
-
-## Security and trust boundaries
-
-Verification with `VerifyTarget` requires a trusted public key resolved from a key, contact, or address. A successful signature check proves consistency with that public key; it does not independently prove the real-world identity or authorization of its owner. Establish key trust out of band and perform application authorization separately.
-
-Do not treat arbitrary signed files as safe to render, extract, or execute. Apply host-application file-type, size, and authorization policies. Keep private keys and recovery phrases secret, do not log source contents or key material, and use storage adapters appropriate to the host environment.
-
-See [SECURITY.md](SECURITY.md) for vulnerability reporting guidance and [CHANGELOG.md](CHANGELOG.md) for release notes.
-
-## Crypto-agile dependency alignment
-
-This client now targets the published Rust crypto stack:
-
-- `majik-key 1.4.0`
-- `majik-key-client 1.4.0`
-- `majik-signature 2.2.0`
-
-The direct `majik-key` dependency intentionally matches the version used by
-`majik-key-client` and `majik-signature`, so all three resolve the same
-`MajikKey` and registry types from crates.io. These dependencies are no
-longer pinned to development Git revisions.
-
-### Published Majik File compatibility
-
-This client consumes the published `majik-file 1.2.1` patch release. It
-relaxes the previous exact `jiff = "=1.0.3"` pin, allowing this client to
-resolve the same `jiff 1.x` dependency required by the current Majik Key and
-Majik Signature crates.
-
-The dependency graph now uses the published crates.io packages; no temporary
-Git patch or Git dependency is required.
+- [API_REFERENCE.md](API_REFERENCE.md) — public API map, V1/V2 behavior, streaming, persistence, limits, and migration notes.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — local setup, test/lint/docs/fuzz commands, project layout, and release checklist.
+- [SECURITY.md](SECURITY.md) — threat assumptions, input boundaries, fuzzing, and vulnerability reporting.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
+- [Generated Rust API docs](https://docs.rs/majik-signature-client) — complete signatures, fields, trait implementations, and source links.
 
 ## License
 
-[Apache-2.0](LICENSE) — free for personal and commercial use.
-
----
-## Author
-
-Developed by **Josef Elijah Fabian (Zelijah)** | [Majikah Solutions OPC](https://majikah.solutions/about)
-
-## About the Developer
-
-- **Developer**: Josef Elijah Fabian
-- **GitHub**: [https://github.com/jedlsf](https://github.com/jedlsf)
-- **Project Repository**: [https://github.com/Majikah/majik-signature-client-rs](https://github.com/Majikah/majik-signature-client-rs)
-
----
-
-## Contact
-
-- **Business Email**: [business@thezelijah.world](mailto:business@thezelijah.world)
-- **Official Website**: [https://www.thezelijah.world](https://www.thezelijah.world)
+Apache-2.0. See [LICENSE](LICENSE).

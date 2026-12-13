@@ -1,9 +1,10 @@
 //! V2-first client operations for the algorithm-agile Majik Signature protocol.
 //!
-//! The legacy methods in `signing` and `files` remain bound to the V1 record
-//! implementation for compatibility. This module exposes the current V2
-//! record, trusted-signer, file-envelope and integrity operations without
-//! flattening algorithm IDs or tagged hashes into the legacy V1 shape.
+//! The unsuffixed content, buffered-file, batch and SignRoom session signing
+//! methods are implemented here and default to V2. The explicit `*_v1` methods remain available for
+//! legacy records. This module also exposes version-dispatched verification
+//! and lower-level V2 record, trusted-signer, file-envelope and integrity
+//! operations without flattening algorithm IDs or tagged hashes into V1 shapes.
 
 use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
@@ -31,7 +32,9 @@ use crate::error::{Result, SignatureClientError};
 use crate::events::{SigOnlyEvent, VerifyEventPayload};
 use crate::files::{SignDetachedFileOptions, SignFileOptions};
 use crate::logs::{HistoryStatus, HistoryType, LogEnvelope};
-use crate::signing::{OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget};
+use crate::signing::{
+    ContentSignOptions, OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget,
+};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
 /// keys and are never selected implicitly.
@@ -312,6 +315,8 @@ impl VersionedFileVerifyResult {
 pub struct VersionedSignResult {
     /// Parsed signature record, retaining its actual wire version.
     pub signature: MajikSignatureRecordInput,
+    /// Complete JSON representation of the signature record, preserving its protocol schema.
+    pub signature_json: Value,
     /// Selected wire protocol version (1 or 2).
     pub protocol_version: u8,
     pub signer_id: String,
@@ -326,6 +331,11 @@ pub struct VersionedSignResult {
 }
 
 impl VersionedSignResult {
+    /// Return the complete JSON representation of the original V1 or V2 record.
+    pub fn to_json_value(&self) -> Value {
+        self.signature_json.clone()
+    }
+
     /// Serialize the exact V1 or V2 signature record into its portable Base64 form.
     pub fn serialize(&self) -> Result<String> {
         match &self.signature {
@@ -561,12 +571,156 @@ fn record_v2_file_verification_history(
 }
 
 impl SignatureClient {
+    /// Sign content using the current signature protocol (V2 by default).
+    ///
+    /// Pass `VersionedSignOptions::V1(...)` only when a legacy V1 record is
+    /// required. The returned result retains its exact protocol version and
+    /// complete version-specific JSON record.
+    pub fn sign(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedSignResult> {
+        self.sign_versioned(content, options, context)
+    }
+
+    /// Sign content and return its portable Base64 serialization.
+    pub fn sign_and_serialize(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<String> {
+        self.sign(content, options, context)?.serialize()
+    }
+
+    /// Sign content and return the complete protocol-specific JSON record.
+    pub fn sign_to_json(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<Value> {
+        Ok(self.sign(content, options, context)?.to_json_value())
+    }
+
+    /// Sign UTF-8 text, defaulting to V2 and adding `text/plain` metadata.
+    pub fn sign_text(
+        &mut self,
+        text: &str,
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedSignResult> {
+        let options = match options.cloned().unwrap_or_default() {
+            VersionedSignOptions::V1(options) => {
+                let mut options = options.unwrap_or_default();
+                if options.content_type.is_none() {
+                    options.content_type = Some("text/plain".to_string());
+                }
+                VersionedSignOptions::V1(Some(options))
+            }
+            VersionedSignOptions::V2(options) => {
+                let mut options = options.unwrap_or_default();
+                if options.content_type.is_none() {
+                    options.content_type = Some("text/plain".to_string());
+                }
+                VersionedSignOptions::V2(Some(options))
+            }
+        };
+        self.sign(text.as_bytes(), Some(&options), context)
+    }
+
+    /// Sign text content with explicit content metadata; defaults to V2.
+    pub fn sign_content(
+        &mut self,
+        content: &[u8],
+        options: &ContentSignOptions,
+        context: &OpContext,
+    ) -> Result<VersionedSignResult> {
+        let versioned = VersionedSignOptions::V2(Some(SignOptionsV2 {
+            content_type: options.content_type.clone(),
+            timestamp: options.timestamp.clone(),
+            valid_until: options.valid_until.clone(),
+            ..Default::default()
+        }));
+        self.sign(content, Some(&versioned), context)
+    }
+
+    /// Sign content and return a detached JSON signature record.
+    pub fn sign_and_detach(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<String> {
+        let result = self.sign(content, options, context)?;
+        Ok(serde_json::to_string(&result.to_json_value())?)
+    }
+
+    /// Sign a SignRoom document through the V2 session protocol.
+    ///
+    /// Use `sign_session_file_v1` only to create a legacy V1 session signature.
+    pub fn sign_session_file(
+        &mut self,
+        file: &[u8],
+        options: &majik_signature::protocol::v2::types::SessionFileSignOptionsV2,
+        context: &OpContext,
+    ) -> Result<majik_signature::SessionFileSignResultV2> {
+        self.sign_session_file_v2(file, options, context)
+    }
+
+    /// Sign multiple files into a V2 MJKSMAP or separate V2 detached sidecars.
+    ///
+    /// This is the unsuffixed V2-default counterpart to the explicit
+    /// `sign_batch_detached_v2` method. Legacy V1 MJKSMAP signing remains
+    /// available as `sign_batch_detached_v1`.
+    pub fn sign_batch_detached(
+        &mut self,
+        files: &[majik_signature::BatchFileInputV2],
+        options: Option<&majik_signature::BatchSignOptionsV2>,
+        context: &OpContext,
+    ) -> Result<majik_signature::BatchSignResultV2> {
+        self.sign_batch_detached_v2(files, options, context)
+    }
+
+    /// Sign a batch of files using V2 by default.
+    ///
+    /// Each item has independent V2 file-signing options and failures are isolated.
+    /// Use `batch_sign_files_v1` only for the legacy V1 batch format.
+    pub fn batch_sign_files(
+        &mut self,
+        files: &[BatchSignFileInputV2],
+        context: &OpContext,
+    ) -> Result<Vec<BatchSignFileOutputV2>> {
+        self.batch_sign_files_v2(files, context)
+    }
+
+    /// Sign and embed a file, creating a V2 record unless V1 is explicitly selected.
+    pub fn sign_file(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedFileSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedFileSignResult> {
+        self.sign_file_versioned(file, options, context)
+    }
+
+    /// Create detached file evidence, using V2 unless V1 is explicitly selected.
+    pub fn sign_file_detached(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedDetachedFileSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedDetachedFileSignResult> {
+        self.sign_file_detached_versioned(file, options, context)
+    }
+
     /// Sign content using the versioned client facade. Omitting options selects
     /// V2 with the default Ed25519 + ML-DSA-87 hybrid profile. Use
     /// [VersionedSignOptions::V1] only when legacy V1 output is required.
     ///
-    /// The existing V1-specific `sign` method remains available unchanged for
-    /// source compatibility; new integrations should prefer this method.
+    /// The unsuffixed [`SignatureClient::sign`] method delegates to this facade.
     pub fn sign_versioned(
         &mut self,
         content: &[u8],
@@ -575,11 +729,13 @@ impl SignatureClient {
     ) -> Result<VersionedSignResult> {
         match options.cloned().unwrap_or_default() {
             VersionedSignOptions::V1(options) => {
-                let signed = self.sign(content, options.as_ref(), context)?;
+                let signed = self.sign_v1(content, options.as_ref(), context)?;
                 let serialized = signed.signature.to_json();
                 let signature = SignatureCore::from_v1_json(&serialized)?;
+                let signature_json = serde_json::to_value(&serialized)?;
                 Ok(VersionedSignResult {
                     signature: MajikSignatureRecordInput::V1(signature),
+                    signature_json,
                     protocol_version: 1,
                     signer_id: signed.signer_id,
                     content_hash: signed.content_hash,
@@ -592,8 +748,10 @@ impl SignatureClient {
             VersionedSignOptions::V2(options) => {
                 let signed = self.sign_v2(content, options.as_ref(), context)?;
                 let signature = SignatureCore::from_v2_json(signed.signature.clone())?;
+                let signature_json = serde_json::to_value(&signed.signature)?;
                 Ok(VersionedSignResult {
                     signature: MajikSignatureRecordInput::V2(signature),
+                    signature_json,
                     protocol_version: 2,
                     signer_id: signed.signer_id,
                     content_hash: signed.content_hash.hash.clone(),
@@ -750,8 +908,8 @@ impl SignatureClient {
 
     /// Sign and embed a file using V2 by default or an explicit legacy V1 override.
     ///
-    /// This is the non-breaking counterpart to the TypeScript client's protocolVersion
-    /// option. Existing `sign_file` and `sign_file_v2` methods remain available.
+    /// This is the explicit version-dispatch entry point used by the unsuffixed
+    /// `sign_file` method. The default is V2; select V1 through the options enum.
     pub fn sign_file_versioned(
         &mut self,
         file: &[u8],
@@ -760,7 +918,7 @@ impl SignatureClient {
     ) -> Result<VersionedFileSignResult> {
         match options.cloned().unwrap_or_default() {
             VersionedFileSignOptions::V1(options) => self
-                .sign_file(file, &options, context)
+                .sign_file_v1(file, &options, context)
                 .map(VersionedFileSignResult::V1),
             VersionedFileSignOptions::V2(options) => self
                 .sign_file_v2_with_history_payload(
@@ -782,7 +940,7 @@ impl SignatureClient {
     ) -> Result<VersionedDetachedFileSignResult> {
         match options.cloned().unwrap_or_default() {
             VersionedDetachedFileSignOptions::V1(options) => self
-                .sign_file_detached(file, &options, context)
+                .sign_file_detached_v1(file, &options, context)
                 .map(VersionedDetachedFileSignResult::V1),
             VersionedDetachedFileSignOptions::V2(options) => self
                 .sign_file_detached_v2_with_tsa(
@@ -2398,9 +2556,46 @@ mod tests {
     fn empty_client_batch_returns_without_unlocking_an_account() {
         let mut client = SignatureClient::in_memory();
         let results = client
-            .batch_sign_files_v2(&[], &OpContext::default())
+            .batch_sign_files(&[], &OpContext::default())
             .expect("an empty batch requires no account");
         assert!(results.is_empty());
+    }
+
+    #[test]
+    fn unsuffixed_detached_batch_signing_defaults_to_v2() {
+        use majik_key::MnemonicLanguage;
+        use majik_signature::{BatchFileInputV2, BatchSignResultV2};
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("V2 detached batch signing"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+
+        let files = [BatchFileInputV2 {
+            path: "evidence.txt".into(),
+            blob: b"V2 detached batch signing".to_vec(),
+            mime_type: Some("text/plain".into()),
+        }];
+        let result = client
+            .sign_batch_detached(&files, None, &OpContext::default())
+            .expect("unsuffixed detached batch signing should default to V2");
+        match result {
+            BatchSignResultV2::Map { map_blob, .. } => assert!(!map_blob.is_empty()),
+            BatchSignResultV2::Separate { signatures, .. } => {
+                assert_eq!(signatures.len(), 1);
+                assert!(!signatures[0].blob.is_empty());
+            }
+        }
     }
 
     #[test]
@@ -2522,8 +2717,8 @@ mod tests {
         let context = OpContext::default();
 
         let v2 = client
-            .sign_versioned(content, None, &context)
-            .expect("omitted protocol selection should sign with V2");
+            .sign(content, None, &context)
+            .expect("the unsuffixed signing API should default to V2");
         assert_eq!(v2.protocol_version, 2);
         assert!(matches!(&v2.signature, MajikSignatureRecordInput::V2(_)));
         assert!(v2.content_hash_algorithm.is_some());
@@ -2538,7 +2733,7 @@ mod tests {
         assert!(verified_v2.is_valid());
 
         let v1 = client
-            .sign_versioned(content, Some(&VersionedSignOptions::V1(None)), &context)
+            .sign(content, Some(&VersionedSignOptions::V1(None)), &context)
             .expect("explicit V1 selection should preserve legacy signing");
         assert_eq!(v1.protocol_version, 1);
         assert!(matches!(&v1.signature, MajikSignatureRecordInput::V1(_)));
@@ -2552,6 +2747,70 @@ mod tests {
             .expect("V1 record should dispatch to V1 verification");
         assert_eq!(verified_v1.protocol_version(), 1);
         assert!(verified_v1.is_valid());
+
+        // The older versioned entry point remains an equivalent dispatch alias.
+        let aliased = client
+            .sign_versioned(content, None, &context)
+            .expect("versioned facade remains available");
+        assert_eq!(aliased.protocol_version, 2);
+        assert!(matches!(
+            aliased.signature,
+            MajikSignatureRecordInput::V2(_)
+        ));
+
+        let json = client
+            .sign_to_json(content, None, &context)
+            .expect("V2 JSON");
+        assert_eq!(json["version"], 2);
+        let serialized = client
+            .sign_and_serialize(content, None, &context)
+            .expect("V2 portable serialization");
+        assert!(!serialized.is_empty());
+        let detached = client
+            .sign_and_detach(content, None, &context)
+            .expect("V2 detached JSON");
+        let detached_json: Value = serde_json::from_str(&detached).expect("detached JSON");
+        assert_eq!(detached_json["version"], 2);
+    }
+
+    #[test]
+    fn unsuffixed_file_signing_defaults_to_v2_and_allows_explicit_v1() {
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("Default file signing"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+        let context = OpContext::default();
+
+        let v2 = client
+            .sign_file(b"V2 default file signing", None, &context)
+            .expect("unsuffixed file signing should default to V2");
+        assert_eq!(v2.protocol_version(), 2);
+        let verified_v2 = client
+            .verify_file_versioned(v2.blob(), None, &context)
+            .expect("V2 file should verify through version dispatch");
+        assert_eq!(verified_v2.protocol_version(), 2);
+        assert!(verified_v2.is_valid());
+
+        let v1_options = VersionedFileSignOptions::V1(SignFileOptions {
+            mime_type: Some("text/plain".into()),
+            ..Default::default()
+        });
+        let v1 = client
+            .sign_file(b"V1 explicit file signing", Some(&v1_options), &context)
+            .expect("explicit V1 file signing should remain available");
+        assert_eq!(v1.protocol_version(), 1);
     }
 
     #[test]
@@ -3262,7 +3521,7 @@ mod tests {
             save_history: Some(false),
         }];
         let outputs = client
-            .batch_sign_files_v2(&files, &OpContext::default())
+            .batch_sign_files(&files, &OpContext::default())
             .expect("client batch signing should succeed");
         assert_eq!(outputs.len(), 1);
         let signature = outputs[0]

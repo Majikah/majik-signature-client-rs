@@ -1,18 +1,17 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 (unreleased)
 
-- Align direct crypto dependencies with the published `majik-key 1.4.0`, `majik-key-client 1.4.0`, `majik-signature 2.2.0`, and `majik-file 1.2.1` crates.
-- Migrate contact persistence, events, IPC DTOs, and backups to the versioned Majik Contact V2 model while normalizing legacy V1 contact cards at import.
-- Add explicit algorithm-agile V2 client APIs for content and file operations, envelope/policy inspection, revision chains, signing order, seals, chain anchors, MJKSMAP batch and streaming workflows, SignRoom sessions, and TSA tokens.
-- Restrict V2 algorithm selection to registered signature algorithms; contacts default to all registered signature public keys they contain, while KEM/key-agreement identifiers cannot be used as signing algorithms.
-- Preserve algorithm-tagged V2 digests in history records and V2 sign/verify event payloads, with regression coverage for legacy wire compatibility.
-- Align Office streaming ZIP canonicalization with the core handler by rejecting duplicate entry names.
-- Add V2-default versioned content and file facades with explicit V1 overrides; embedded file verification detects its record version, while detached verification requires a versioned envelope input. Detached V2 file signing can attach a supplied TSA token and rebuild the `.mjksig` envelope. Embedded V2 file signing also exposes metadata-only history retention.
-- Add trusted version-dispatched V1/V2 content, embedded-file, and detached-file verification helpers for caller-held keys, local accounts, and saved contacts; V2 signer projection follows algorithms declared by each record.
-- Normalize legacy V1 contacts during SQLite hydration and backup deserialization; strictly parse imported contact-card JSON and reject duplicate object keys.
-- Preserve V1 behavior on existing unsuffixed Rust APIs for 1.x compatibility; additive versioned content/file facades default to V2, with any unsuffixed-default change deferred to a future major release.
-- Keep legacy unsuffixed signing and file methods on their V1 compatibility surface while the additive versioned facades default to V2; add version-aware batch file verification with per-item failure isolation.
+- Prepare the Rust client for the 2.0.0 package line and publish complete crate metadata for crates.io/docs.rs.
+- Replace the oversized README with a focused installation, quick-start, protocol-selection, storage, streaming, and trust guide.
+- Add a dedicated `API_REFERENCE.md` covering the public crate modules, V1 compatibility surface, V2/versioned facade, streaming, MJKSMAP, persistence, backups, stamps, IPC, and security boundaries.
+- Add `CONTRIBUTING.md` with local setup, MSRV, CI commands, examples, fuzzing, API conventions, and a release checklist.
+- Add a compile-checked `examples/quickstart.rs` showing account creation, unlock, V2-default signing, and trusted local-account verification.
+- Carry forward the client-boundary input, decompression, filesystem-output, regression-test, and cargo-fuzz hardening from the security hardening change.
+- Make unsuffixed content, buffered-file, client batch, SignRoom session, and detached MJKSMAP batch signing methods V2-default (Ed25519 + ML-DSA-87 where applicable). Preserve legacy V1 signing through explicit `*_v1` methods and `Versioned*Options::V1` overrides; keep version-dispatched verification for both record versions. Native-path single-file and path-based batch streaming methods are explicitly suffixed `_v1` until V2 format-aware equivalents are available. Legacy MJKSMAP cosigning and the two-step V1 TSA workflow are also explicitly identified as V1.
+- Keep the existing IPC signing DTO commands on explicit V1 methods until a separately versioned V2 DTO surface is introduced.
+- Clarify that crate release version and on-wire signature protocol version are independent. Both V1 and V2 records remain supported.
+
 ## 1.6.0 - 2026-11-28
 
 - Align the Rust client crate and `majik-signature` dependency at 1.6.0.
@@ -26,11 +25,9 @@
 - Document public streaming fields/helpers and crate-level modules, correct the TypeScript package link, and add the repository security policy.
 - Add tests for multi-file canonical reader preparation and supported chunk boundaries.
 
-
 ## 1.5.1 - 2026-11-27
 
 - Raise the configurable native-path streaming chunk ceiling to 128 MiB.
 - Allocate file-copy buffers with fallible reservation and expose a stable `memoryAllocation` error kind.
 - Map allocation failures from the core streaming hasher to the same stable client error kind.
 - Add streaming-buffer initialization coverage.
-

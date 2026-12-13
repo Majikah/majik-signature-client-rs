@@ -3,7 +3,11 @@
 //! These APIs are intentionally separate from the legacy `FileInput::load()` path, which
 //! materialises inputs into `Vec<u8>` and keeps its existing 1 GiB safety ceiling. Streaming
 //! operations accept native paths, use fixed-size buffers, and never return the source file as
-//! base64. Format-aware rewriting covers PDF, ISO-BMFF (MP4/MOV), PNG/JPEG, MP3, FLAC,
+//! base64. The explicitly named `*_v1` single-file embedded/detached signing and verification
+//! surface below is V1-only;
+//! V2-default buffered signing is exposed separately through `crate::v2`. V2 reader-based content
+//! and batch operations are provided by their dedicated APIs. Format-aware rewriting covers PDF,
+//! ISO-BMFF (MP4/MOV), PNG/JPEG, MP3, FLAC,
 //! WAV, and universal-trailer containers such as Matroska/WebM. Only bounded container metadata
 //! is held in memory; large image, audio, and video payloads are copied and hashed in chunks.
 
@@ -1966,7 +1970,7 @@ impl SignatureClient {
     /// Returns an error for an empty/oversized batch, unsafe or duplicate path,
     /// invalid MIME metadata, unsupported format, source I/O failure, size-limit
     /// breach, cancellation, signing failure, or a source changed during processing.
-    pub fn sign_batch_detached_paths_stream(
+    pub fn sign_batch_detached_paths_stream_v1(
         &mut self,
         inputs: &[StreamingBatchPathInput],
         options: &BatchSignOptions,
@@ -2209,9 +2213,9 @@ impl SignatureClient {
     }
 
     /// Sign a native file path into a detached .mjksig sidecar using bounded memory.
-    /// Use `sign_file_detached_stream_with_prior` to verify and extend a previous file version
+    /// Use `sign_file_detached_stream_with_prior_v1` to verify and extend a previous file version
     /// without loading that previous file into memory.
-    pub fn sign_file_detached_stream(
+    pub fn sign_file_detached_stream_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         envelope_output_path: impl AsRef<Path>,
@@ -2220,7 +2224,7 @@ impl SignatureClient {
         stream: &mut StreamingFileOptions<'_>,
         overwrite: bool,
     ) -> Result<StreamingDetachedSignResult> {
-        self.sign_file_detached_stream_inner(
+        self.sign_file_detached_stream_v1_inner(
             input_path.as_ref(),
             envelope_output_path.as_ref(),
             options,
@@ -2234,7 +2238,7 @@ impl SignatureClient {
     /// Create a detached revision after verifying the previous file path against its existing
     /// sidecar envelope. The previous file itself is read and hashed incrementally.
     #[allow(clippy::too_many_arguments)]
-    pub fn sign_file_detached_stream_with_prior(
+    pub fn sign_file_detached_stream_with_prior_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         envelope_output_path: impl AsRef<Path>,
@@ -2244,7 +2248,7 @@ impl SignatureClient {
         stream: &mut StreamingFileOptions<'_>,
         overwrite: bool,
     ) -> Result<StreamingDetachedSignResult> {
-        self.sign_file_detached_stream_inner(
+        self.sign_file_detached_stream_v1_inner(
             input_path.as_ref(),
             envelope_output_path.as_ref(),
             options,
@@ -2256,7 +2260,7 @@ impl SignatureClient {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn sign_file_detached_stream_inner(
+    fn sign_file_detached_stream_v1_inner(
         &mut self,
         input_path: &Path,
         envelope_output_path: &Path,
@@ -2268,7 +2272,7 @@ impl SignatureClient {
     ) -> Result<StreamingDetachedSignResult> {
         if options.prior_file.is_some() {
             return Err(SignatureClientError::Invalid(
-                "For streaming revisions, pass priorFile as a native path using sign_file_detached_stream_with_prior; the in-memory priorFile field is not used by streaming APIs.".into(),
+                "For streaming revisions, pass priorFile as a native path using sign_file_detached_stream_with_prior_v1; the in-memory priorFile field is not used by streaming APIs.".into(),
             ));
         }
         stream.validate()?;
@@ -2512,7 +2516,7 @@ impl SignatureClient {
     /// structures; PNG/JPEG, MP3/FLAC/WAV use their existing metadata layouts; Matroska/WebM and
     /// unknown fallback formats use the core universal trailer. MP4/MOV embedding is restricted
     /// to layouts where a final `moov` follows `mdat`, avoiding unsafe media-offset rebasing.
-    pub fn sign_file_embedded_stream(
+    pub fn sign_file_embedded_stream_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         output_path: impl AsRef<Path>,
@@ -2521,7 +2525,7 @@ impl SignatureClient {
         stream: &mut StreamingFileOptions<'_>,
         overwrite: bool,
     ) -> Result<StreamingEmbeddedSignResult> {
-        self.sign_file_embedded_stream_inner(
+        self.sign_file_embedded_stream_v1_inner(
             input_path.as_ref(),
             output_path.as_ref(),
             options,
@@ -2536,7 +2540,7 @@ impl SignatureClient {
     /// The prior file is never loaded into memory; its embedded envelope and content are checked
     /// with the same reader-based verification used by normal streaming verification.
     #[allow(clippy::too_many_arguments)]
-    pub fn sign_file_embedded_stream_with_prior(
+    pub fn sign_file_embedded_stream_with_prior_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         output_path: impl AsRef<Path>,
@@ -2546,7 +2550,7 @@ impl SignatureClient {
         stream: &mut StreamingFileOptions<'_>,
         overwrite: bool,
     ) -> Result<StreamingEmbeddedSignResult> {
-        self.sign_file_embedded_stream_inner(
+        self.sign_file_embedded_stream_v1_inner(
             input_path.as_ref(),
             output_path.as_ref(),
             options,
@@ -2558,7 +2562,7 @@ impl SignatureClient {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn sign_file_embedded_stream_inner(
+    fn sign_file_embedded_stream_v1_inner(
         &mut self,
         input_path: &Path,
         output_path: &Path,
@@ -2570,7 +2574,7 @@ impl SignatureClient {
     ) -> Result<StreamingEmbeddedSignResult> {
         if options.prior_signed_file.is_some() {
             return Err(SignatureClientError::Invalid(
-                "For streaming revisions, pass priorSignedFile as a native path using sign_file_embedded_stream_with_prior; the in-memory priorSignedFile field is not used by streaming APIs.".into(),
+                "For streaming revisions, pass priorSignedFile as a native path using sign_file_embedded_stream_with_prior_v1; the in-memory priorSignedFile field is not used by streaming APIs.".into(),
             ));
         }
         stream.validate()?;

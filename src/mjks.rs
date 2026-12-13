@@ -1,5 +1,5 @@
-//! `.mjksmap` batch operations (one detached envelope per file, keyed by path) and signing-order
-//! verification.
+//! V1-compatible buffered `.mjksmap` batch operations (one detached envelope per file, keyed by
+//! path) and signing-order verification. V2 batch signing is exposed through `crate::v2`.
 
 use jiff::Timestamp;
 use majik_signature::protocol::v1::signature::MajikSignature;
@@ -109,7 +109,7 @@ impl SignatureClient {
     // ── Sign ─────────────────────────────────────────────────────────────────
 
     /// Sign many files with detached envelopes, as one `.mjksmap` or as separate `.mjksig`s.
-    pub fn sign_batch_detached(
+    pub fn sign_batch_detached_v1(
         &mut self,
         files: &[BatchFileInput],
         options: &BatchSignOptions,
@@ -159,7 +159,7 @@ impl SignatureClient {
     }
 
     /// Add this account's signature to every listed file's entry in an existing map.
-    pub fn cosign_mjks_map(
+    pub fn cosign_mjks_map_v1(
         &mut self,
         map: MjksMapInput,
         files: &[BatchVerifyInput],
