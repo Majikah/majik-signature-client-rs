@@ -1306,14 +1306,9 @@ mod tests {
 
         let detached_content = b"V2 detached file verification history test";
         let detached_signed = client
-            .sign_file_detached_v2(
-                detached_content,
-                &file_options,
-                &OpContext::default(),
-            )
+            .sign_file_detached_v2(detached_content, &file_options, &OpContext::default())
             .expect("detached V2 file signing should succeed");
-        let detached_input =
-            EnvelopeInputV2::Json(Box::new(detached_signed.envelope.clone()));
+        let detached_input = EnvelopeInputV2::Json(Box::new(detached_signed.envelope.clone()));
         let detached_verified = client
             .verify_file_detached_v2(
                 &detached_signed.blob,
