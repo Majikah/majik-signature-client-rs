@@ -1324,6 +1324,33 @@ mod tests {
             assert_eq!(entry.operation.digest, file_hash.hash);
         }
 
+        let no_payload_content = b"V2 file history metadata only";
+        let no_payload_signed = client
+            .sign_file_v2_with_history_payload(
+                no_payload_content,
+                &file_options,
+                false,
+                &OpContext::default(),
+            )
+            .expect("V2 signing without a history payload should succeed");
+        let no_payload_hash = no_payload_signed.signature.to_json().content_hash;
+        let no_payload_reference =
+            format!("{}:{}", no_payload_hash.alg, no_payload_hash.hash);
+        let history = client.list_history_for_active_account();
+        let metadata_only = history
+            .iter()
+            .find(|entry| {
+                entry.reference_id == no_payload_reference
+                    && entry.history_type == HistoryType::Sign
+            })
+            .expect("V2 file signing history metadata should still be recorded");
+        assert!(metadata_only.data.is_none());
+        assert!(metadata_only.file_json.is_none());
+        assert_eq!(
+            metadata_only.operation.digest_entry.as_ref(),
+            Some(&no_payload_hash)
+        );
+
         let detached_content = b"V2 detached file verification history test";
         let detached_signed = client
             .sign_file_detached_v2(detached_content, &file_options, &OpContext::default())
