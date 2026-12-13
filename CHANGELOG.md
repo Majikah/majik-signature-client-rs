@@ -6,9 +6,9 @@
 - Replace the oversized README with a focused installation, quick-start, protocol-selection, storage, streaming, and trust guide.
 - Add a dedicated `API_REFERENCE.md` covering the public crate modules, V1 compatibility surface, V2/versioned facade, streaming, MJKSMAP, persistence, backups, stamps, IPC, and security boundaries.
 - Add `CONTRIBUTING.md` with local setup, MSRV, CI commands, examples, fuzzing, API conventions, and a release checklist.
-- Add a compile-checked `examples/quickstart.rs` showing account creation, unlock, V2-default versioned signing, and trusted local-account verification.
+- Add a compile-checked `examples/quickstart.rs` showing account creation, unlock, V2-default signing, and trusted local-account verification.
 - Carry forward the client-boundary input, decompression, filesystem-output, regression-test, and cargo-fuzz hardening from the security hardening change.
-- Make unsuffixed content, buffered-file, batch, and SignRoom session signing methods V2-default (Ed25519 + ML-DSA-87 where applicable). Preserve legacy V1 signing through explicit `*_v1` methods and `Versioned*Options::V1` overrides; keep version-dispatched verification for both record versions. Native-path single-file and path-based batch streaming methods are explicitly suffixed `_v1` until V2 format-aware equivalents are available. Legacy MJKSMAP cosigning and the two-step V1 TSA workflow are also explicitly identified as V1.
+- Make unsuffixed content, buffered-file, client batch, SignRoom session, and detached MJKSMAP batch signing methods V2-default (Ed25519 + ML-DSA-87 where applicable). Preserve legacy V1 signing through explicit `*_v1` methods and `Versioned*Options::V1` overrides; keep version-dispatched verification for both record versions. Native-path single-file and path-based batch streaming methods are explicitly suffixed `_v1` until V2 format-aware equivalents are available. Legacy MJKSMAP cosigning and the two-step V1 TSA workflow are also explicitly identified as V1.
 - Keep the existing IPC signing DTO commands on explicit V1 methods until a separately versioned V2 DTO surface is introduced.
 - Clarify that crate release version and on-wire signature protocol version are independent. Both V1 and V2 records remain supported.
 
