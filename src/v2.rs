@@ -1764,7 +1764,6 @@ mod tests {
         assert_eq!(verified_v2.protocol_version(), 2);
         assert!(verified_v2.is_valid());
 
-
         let v1 = client
             .sign_versioned(content, Some(&VersionedSignOptions::V1(None)), &context)
             .expect("explicit V1 selection should preserve legacy signing");
