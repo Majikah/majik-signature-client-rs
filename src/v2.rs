@@ -656,6 +656,30 @@ impl SignatureClient {
         Ok(serde_json::to_string(&result.to_json_value())?)
     }
 
+    /// Sign a SignRoom document through the V2 session protocol.
+    ///
+    /// Use `sign_session_file_v1` only to create a legacy V1 session signature.
+    pub fn sign_session_file(
+        &mut self,
+        file: &[u8],
+        options: &majik_signature::protocol::v2::types::SessionFileSignOptionsV2,
+        context: &OpContext,
+    ) -> Result<majik_signature::SessionFileSignResultV2> {
+        self.sign_session_file_v2(file, options, context)
+    }
+
+    /// Sign a batch of files using V2 by default.
+    ///
+    /// Each item has independent V2 file-signing options and failures are isolated.
+    /// Use `batch_sign_files_v1` only for the legacy V1 batch format.
+    pub fn batch_sign_files(
+        &mut self,
+        files: &[BatchSignFileInputV2],
+        context: &OpContext,
+    ) -> Result<Vec<BatchSignFileOutputV2>> {
+        self.batch_sign_files_v2(files, context)
+    }
+
     /// Sign and embed a file, creating a V2 record unless V1 is explicitly selected.
     pub fn sign_file(
         &mut self,
