@@ -1,7 +1,7 @@
 //! V2-first client operations for the algorithm-agile Majik Signature protocol.
 //!
-//! The unsuffixed content and buffered-file signing methods are implemented
-//! here and default to V2. The explicit `*_v1` methods remain available for
+//! The unsuffixed content, buffered-file, batch and SignRoom session signing
+//! methods are implemented here and default to V2. The explicit `*_v1` methods remain available for
 //! legacy records. This module also exposes version-dispatched verification
 //! and lower-level V2 record, trusted-signer, file-envelope and integrity
 //! operations without flattening algorithm IDs or tagged hashes into V1 shapes.
@@ -700,7 +700,7 @@ impl SignatureClient {
         self.sign_file_detached_versioned(file, options, context)
     }
 
-    /// Sign content using the versioned client facade. Omitting options selects Omitting options selects
+    /// Sign content using the versioned client facade. Omitting options selects
     /// V2 with the default Ed25519 + ML-DSA-87 hybrid profile. Use
     /// [VersionedSignOptions::V1] only when legacy V1 output is required.
     ///
@@ -892,8 +892,8 @@ impl SignatureClient {
 
     /// Sign and embed a file using V2 by default or an explicit legacy V1 override.
     ///
-    /// This is the non-breaking counterpart to the TypeScript client's protocolVersion
-    /// option. Existing `sign_file` and `sign_file_v2` methods remain available.
+    /// This is the explicit version-dispatch entry point used by the unsuffixed
+    /// `sign_file` method. The default is V2; select V1 through the options enum.
     pub fn sign_file_versioned(
         &mut self,
         file: &[u8],
