@@ -591,16 +591,12 @@ impl SignatureClient {
             (false, Some(VersionedFileVerifyOptions::V2(options))) => self
                 .verify_file_v2_with_context(file, Some(options), context)
                 .map(VersionedFileVerifyResult::V2),
-            (true, Some(VersionedFileVerifyOptions::V2(_))) => {
-                Err(SignatureClientError::Invalid(
-                    "Embedded V1 file requires V1 verification options.".into(),
-                ))
-            }
-            (false, Some(VersionedFileVerifyOptions::V1(_))) => {
-                Err(SignatureClientError::Invalid(
-                    "Embedded V2 file requires V2 verification options.".into(),
-                ))
-            }
+            (true, Some(VersionedFileVerifyOptions::V2(_))) => Err(SignatureClientError::Invalid(
+                "Embedded V1 file requires V1 verification options.".into(),
+            )),
+            (false, Some(VersionedFileVerifyOptions::V1(_))) => Err(SignatureClientError::Invalid(
+                "Embedded V2 file requires V2 verification options.".into(),
+            )),
         }
     }
 
@@ -624,10 +620,12 @@ impl SignatureClient {
                     context.source,
                 )
                 .map(VersionedFileVerifyResult::V1),
-            (VersionedFileEnvelopeInput::V1(envelope), Some(VersionedFileVerifyOptions::V1(target))) => {
-                self.verify_file_detached(file, envelope.clone(), target, context.source)
-                    .map(VersionedFileVerifyResult::V1)
-            }
+            (
+                VersionedFileEnvelopeInput::V1(envelope),
+                Some(VersionedFileVerifyOptions::V1(target)),
+            ) => self
+                .verify_file_detached(file, envelope.clone(), target, context.source)
+                .map(VersionedFileVerifyResult::V1),
             (VersionedFileEnvelopeInput::V2(envelope), None) => {
                 let defaults = VerifyFileV2Options {
                     allow_embedded_signers: true,
@@ -636,7 +634,10 @@ impl SignatureClient {
                 self.verify_file_detached_v2_with_context(file, envelope, Some(&defaults), context)
                     .map(VersionedFileVerifyResult::V2)
             }
-            (VersionedFileEnvelopeInput::V2(envelope), Some(VersionedFileVerifyOptions::V2(options))) => self
+            (
+                VersionedFileEnvelopeInput::V2(envelope),
+                Some(VersionedFileVerifyOptions::V2(options)),
+            ) => self
                 .verify_file_detached_v2_with_context(file, envelope, Some(options), context)
                 .map(VersionedFileVerifyResult::V2),
             (VersionedFileEnvelopeInput::V1(_), Some(VersionedFileVerifyOptions::V2(_))) => {
