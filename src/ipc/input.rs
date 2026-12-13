@@ -50,7 +50,10 @@ fn validate_metadata(name: Option<&str>, mime_type: Option<&str>) -> Result<()> 
     if let Some(mime_type) = mime_type {
         validate_text_field(mime_type, MAX_MIME_TYPE_BYTES, "MIME type")?;
         if mime_type.trim() != mime_type {
-            return Err(err("fileInvalid", "MIME type must not contain surrounding whitespace."));
+            return Err(err(
+                "fileInvalid",
+                "MIME type must not contain surrounding whitespace.",
+            ));
         }
     }
     Ok(())
@@ -241,7 +244,10 @@ fn load_path(raw: &str, mime_type: Option<String>, limits: LoadLimits) -> Result
         _ => err("fileUnreadable", format!("Cannot open {trimmed}: {error}")),
     })?;
     let meta = file.metadata().map_err(|error| {
-        err("fileUnreadable", format!("Cannot inspect {trimmed}: {error}"))
+        err(
+            "fileUnreadable",
+            format!("Cannot inspect {trimmed}: {error}"),
+        )
     })?;
     if !meta.is_file() {
         return Err(err(
@@ -260,7 +266,10 @@ fn load_path(raw: &str, mime_type: Option<String>, limits: LoadLimits) -> Result
                 "fileUnreadable",
                 format!("Permission denied reading: {trimmed}"),
             ),
-            _ => err("fileUnreadable", format!("Could not read {trimmed}: {error}")),
+            _ => err(
+                "fileUnreadable",
+                format!("Could not read {trimmed}: {error}"),
+            ),
         })?;
     check_size(bytes.len() as u64, trimmed, limits)?;
 
@@ -313,7 +322,7 @@ pub fn deliver(bytes: Vec<u8>, target: Option<&OutputTarget>) -> Result<BytesOut
                 path: None,
                 data: Some(STANDARD.encode(&bytes)),
             })
-        },
+        }
         Some((raw, overwrite)) => {
             write_atomic(raw, &bytes, overwrite)?;
             Ok(BytesOutput {
@@ -375,7 +384,10 @@ fn write_atomic(raw: &str, bytes: &[u8], overwrite: bool) -> Result<()> {
 
     // The temporary name is independent of caller-controlled path components. create_new()
     // prevents following a pre-created symlink at that name.
-    let tmp = parent.join(format!(".majik-output-{}.tmp", uuid::Uuid::new_v4().simple()));
+    let tmp = parent.join(format!(
+        ".majik-output-{}.tmp",
+        uuid::Uuid::new_v4().simple()
+    ));
     let write = || -> std::io::Result<()> {
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
@@ -414,7 +426,10 @@ fn write_atomic(raw: &str, bytes: &[u8], overwrite: bool) -> Result<()> {
         if error.kind() == ErrorKind::AlreadyExists && !overwrite {
             err("fileExists", format!("A file already exists at {trimmed}"))
         } else {
-            err("fileWriteFailed", format!("Could not write {trimmed}: {error}"))
+            err(
+                "fileWriteFailed",
+                format!("Could not write {trimmed}: {error}"),
+            )
         }
     })
 }
@@ -471,15 +486,27 @@ mod tests {
 
     #[test]
     fn rejects_oversized_base64_before_decoding() {
-        let input = FileInput::Bytes { data: "A".repeat(100), name: None, mime_type: None };
-        let error = input.load_with(LoadLimits { max_bytes: 3, allow_empty: true }).unwrap_err();
+        let input = FileInput::Bytes {
+            data: "A".repeat(100),
+            name: None,
+            mime_type: None,
+        };
+        let error = input
+            .load_with(LoadLimits {
+                max_bytes: 3,
+                allow_empty: true,
+            })
+            .unwrap_err();
         assert!(error.to_string().contains("size limit"));
     }
 
     #[test]
     fn rejects_control_and_bidi_path_metadata() {
         for path in ["bad\npath", "report\u{202e}fdp"] {
-            let input = FileInput::Path { path: path.into(), mime_type: None };
+            let input = FileInput::Path {
+                path: path.into(),
+                mime_type: None,
+            };
             assert!(input.load().is_err());
         }
         let input = FileInput::Bytes {
@@ -495,8 +522,16 @@ mod tests {
         let dir = workspace();
         let path = dir.join("input.bin");
         fs::write(&path, b"12345").unwrap();
-        let input = FileInput::Path { path: path.to_string_lossy().into_owned(), mime_type: None };
-        let error = input.load_with(LoadLimits { max_bytes: 4, allow_empty: false }).unwrap_err();
+        let input = FileInput::Path {
+            path: path.to_string_lossy().into_owned(),
+            mime_type: None,
+        };
+        let error = input
+            .load_with(LoadLimits {
+                max_bytes: 4,
+                allow_empty: false,
+            })
+            .unwrap_err();
         assert!(error.to_string().contains("too large"));
         fs::remove_dir_all(dir).unwrap();
     }
