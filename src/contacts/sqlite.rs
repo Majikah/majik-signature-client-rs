@@ -6,7 +6,8 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use majik_contact::{
-    SerializedMajikContactGroup, SerializedMajikContactV2 as SerializedMajikContact,
+    MajikContact, SerializedMajikContactGroup,
+    SerializedMajikContactV2 as SerializedMajikContact,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -55,8 +56,12 @@ fn upsert_contact(conn: &Connection, c: &SerializedMajikContact) -> Result<()> {
 }
 
 fn parse_contact(id: &str, json: &str) -> Result<SerializedMajikContact> {
-    serde_json::from_str(json)
-        .map_err(|e| ContactManagerError::Storage(format!("Malformed contact row \"{id}\": {e}")))
+    let contact = MajikContact::from_json_slice(json.as_bytes()).map_err(|error| {
+        ContactManagerError::Storage(format!("Malformed contact row \"{id}\": {error}"))
+    })?;
+    contact.to_json().map_err(|error| {
+        ContactManagerError::Storage(format!("Malformed contact row \"{id}\": {error}"))
+    })
 }
 
 impl ContactRepo for SqliteContactRepo {
