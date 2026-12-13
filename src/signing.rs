@@ -654,7 +654,7 @@ impl SignatureClient {
         ctx: &OpContext,
     ) -> Result<String> {
         Ok(self
-            .sign(content, options, ctx)?
+            .sign_v1(content, options, ctx)?
             .signature
             .to_json_string()?)
     }
