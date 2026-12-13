@@ -119,13 +119,23 @@ impl Default for VersionedSignOptions {
     }
 }
 
+/// V2 embedded-file signing options for the version-neutral client facade.
+#[derive(Debug, Clone, Default)]
+pub struct VersionedFileSignOptionsV2 {
+    /// V2 file format, algorithms, signer policy, and revision options.
+    pub options: SignFileV2Options,
+    /// Whether the encrypted signed-file payload should be retained in history.
+    /// Defaults to true; false retains the audit metadata and tagged digest only.
+    pub save_history_payload: Option<bool>,
+}
+
 /// Embedded-file signing options for the version-neutral client facade.
 #[derive(Debug, Clone)]
 pub enum VersionedFileSignOptions {
     /// Explicit legacy V1 file-signing options.
     V1(SignFileOptions),
-    /// Current V2 file-signing options.
-    V2(Box<SignFileV2Options>),
+    /// Current V2 options, including history-payload retention.
+    V2(Box<VersionedFileSignOptionsV2>),
 }
 
 impl Default for VersionedFileSignOptions {
@@ -544,7 +554,12 @@ impl SignatureClient {
                 .sign_file(file, &options, context)
                 .map(VersionedFileSignResult::V1),
             VersionedFileSignOptions::V2(options) => self
-                .sign_file_v2(file, &options, context)
+                .sign_file_v2_with_history_payload(
+                    file,
+                    &options.options,
+                    options.save_history_payload.unwrap_or(true),
+                    context,
+                )
                 .map(VersionedFileSignResult::V2),
         }
     }
