@@ -417,6 +417,20 @@ impl SignatureClient {
         options: &SignFileV2Options,
         ctx: &OpContext,
     ) -> Result<SignFileV2Result> {
+        self.sign_file_v2_with_history_payload(file, options, true, ctx)
+    }
+
+    /// Sign an embedded V2 file and record its history metadata.
+    ///
+    /// Set `save_history_payload` to false to retain the digest/audit record
+    /// without storing an encrypted copy of the signed file in the history log.
+    pub fn sign_file_v2_with_history_payload(
+        &mut self,
+        file: &[u8],
+        options: &SignFileV2Options,
+        save_history_payload: bool,
+        ctx: &OpContext,
+    ) -> Result<SignFileV2Result> {
         let algorithms = selected_algorithms(options.algorithms.as_deref());
         let required_keys = required_key_ids(&algorithms)?;
         let signed = self.with_signing_key_for_key_ids(
@@ -427,10 +441,14 @@ impl SignatureClient {
         );
         let (result, signing_ctx) = self.report("signFileV2", signed)?;
         let signature = result.signature.to_json();
-        let envelope = signing_ctx.identity.map(|identity| LogEnvelope {
-            data: result.blob.clone(),
-            identity,
-        });
+        let envelope = if save_history_payload {
+            signing_ctx.identity.map(|identity| LogEnvelope {
+                data: result.blob.clone(),
+                identity,
+            })
+        } else {
+            None
+        };
         record_v2_sign_history(
             self,
             &signature,
