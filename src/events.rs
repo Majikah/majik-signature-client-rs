@@ -84,7 +84,6 @@ mod tests {
     use crate::v2::SignV2Result;
     use majik_signature::{MajikHashJSON, MajikSignatureV2JSON};
 
-
     #[test]
     fn v2_verify_event_keeps_the_verify_wire_name_and_unwrapped_payload() {
         let payload = serde_json::json!({
