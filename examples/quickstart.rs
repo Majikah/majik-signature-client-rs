@@ -25,8 +25,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let context = OpContext::default();
     let content = b"Hello, Majik!";
 
-    // The versioned facade defaults to the V2 protocol.
-    let signed = client.sign_versioned(content, None, &context)?;
+    // The unsuffixed signing API defaults to the V2 protocol.
+    let signed = client.sign(content, None, &context)?;
 
     // Resolve trust from the local account rather than trusting embedded keys.
     let verification =
