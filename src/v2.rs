@@ -1598,10 +1598,9 @@ impl SignatureClient {
                             };
                             (None, input.mime_type.clone().or(configured_mime))
                         }
-                        VersionedFileVerifyResult::V2(result) => (
-                            Some(result.handler.clone()),
-                            Some(result.mime_type.clone()),
-                        ),
+                        VersionedFileVerifyResult::V2(result) => {
+                            (Some(result.handler.clone()), Some(result.mime_type.clone()))
+                        }
                     };
                     results.push(BatchVerifyFileOutput {
                         verification: Some(verification),
@@ -1885,15 +1884,13 @@ mod tests {
             )
             .expect("test account should be created");
 
-        let v2_options = VersionedFileSignOptions::V2(Box::new(
-            VersionedFileSignOptionsV2 {
-                options: SignFileV2Options {
-                    mime_type: Some("text/plain".into()),
-                    ..Default::default()
-                },
+        let v2_options = VersionedFileSignOptions::V2(Box::new(VersionedFileSignOptionsV2 {
+            options: SignFileV2Options {
+                mime_type: Some("text/plain".into()),
                 ..Default::default()
             },
-        ));
+            ..Default::default()
+        }));
         let v2_file = client
             .sign_file_versioned(b"V2 batch verification", Some(&v2_options), &context)
             .expect("V2 file should be signed")
@@ -1942,10 +1939,13 @@ mod tests {
             .as_ref()
             .expect("first item should verify")
             .is_valid());
-        assert!(results[1].error.is_some() || results[1]
-            .verification
-            .as_ref()
-            .is_some_and(|verification| !verification.is_valid()));
+        assert!(
+            results[1].error.is_some()
+                || results[1]
+                    .verification
+                    .as_ref()
+                    .is_some_and(|verification| !verification.is_valid())
+        );
         assert_eq!(
             results[2]
                 .verification
