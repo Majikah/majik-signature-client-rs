@@ -460,7 +460,6 @@ fn group_instances_can_be_added_and_errors_serialise() {
     );
 }
 
-
 #[test]
 fn contact_manager_json_migrates_legacy_v1_contacts_to_v2() {
     let legacy = r#"{
