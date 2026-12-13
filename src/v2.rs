@@ -620,9 +620,10 @@ impl SignatureClient {
             MajikSignatureRecordInput::V2(record) => {
                 let algorithms = record.algorithms();
                 required_key_ids(&algorithms)?;
-                ExpectedSignerInput::V2(
-                    SignatureCore::expected_signer_from_key_with_algorithms(key, &algorithms)?,
-                )
+                ExpectedSignerInput::V2(SignatureCore::expected_signer_from_key_with_algorithms(
+                    key,
+                    &algorithms,
+                )?)
             }
         };
         self.verify_versioned(content, signature, Some(&expected), now, context)
@@ -651,12 +652,7 @@ impl SignatureClient {
                 MajikSignatureRecordInput::V2(record) => {
                     let algorithms = record.algorithms();
                     required_key_ids(&algorithms)?;
-                    ExpectedSignerInput::V2(
-                        SignatureCore::expected_signer_from_key_with_algorithms(
-                            key,
-                            &algorithms,
-                        )?,
-                    )
+                    ExpectedSignerInput::V2(SignatureCore::expected_signer_from_key_with_algorithms(key, &algorithms)?)
                 }
             }
         };
@@ -882,7 +878,10 @@ impl SignatureClient {
             VersionedFileEnvelopeInput::V1(_) => None,
             VersionedFileEnvelopeInput::V2(envelope) => {
                 let algorithms = v2_detached_algorithms_for_signer(envelope, &signer_id)?;
-                Some(Self::expected_signer_v2_from_key(key, algorithms.as_deref())?)
+                Some(Self::expected_signer_v2_from_key(
+                    key,
+                    algorithms.as_deref(),
+                )?)
             }
         };
         self.verify_file_detached_versioned_with_resolved_signer(
@@ -917,7 +916,10 @@ impl SignatureClient {
                 VersionedFileEnvelopeInput::V1(_) => None,
                 VersionedFileEnvelopeInput::V2(envelope) => {
                     let algorithms = v2_detached_algorithms_for_signer(envelope, &signer_id)?;
-                    Some(Self::expected_signer_v2_from_key(key, algorithms.as_deref())?)
+                    Some(Self::expected_signer_v2_from_key(
+                        key,
+                        algorithms.as_deref(),
+                    )?)
                 }
             };
             (
@@ -2800,11 +2802,7 @@ mod tests {
         assert!(content_contact_result.is_valid());
 
         let signed_content_v1 = client
-            .sign_versioned(
-                content,
-                Some(&VersionedSignOptions::V1(None)),
-                &context,
-            )
+            .sign_versioned(content, Some(&VersionedSignOptions::V1(None)), &context)
             .expect("V1 content signing should succeed");
         let content_account_v1 = client
             .verify_versioned_for_account(
@@ -2839,11 +2837,9 @@ mod tests {
             .sign_file_detached_versioned(file, None, &context)
             .expect("V2 detached file signing should succeed");
         let detached_envelope = match &detached_v2 {
-            VersionedDetachedFileSignResult::V2(result) => {
-                VersionedFileEnvelopeInput::V2(EnvelopeInputV2::Json(Box::new(
-                    result.envelope.clone(),
-                )))
-            }
+            VersionedDetachedFileSignResult::V2(result) => VersionedFileEnvelopeInput::V2(
+                EnvelopeInputV2::Json(Box::new(result.envelope.clone())),
+            ),
             VersionedDetachedFileSignResult::V1(_) => {
                 unreachable!("default detached signing should select V2")
             }
