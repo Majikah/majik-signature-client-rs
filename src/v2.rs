@@ -385,10 +385,36 @@ fn required_key_ids(algorithms: &[String]) -> Result<Vec<KeyId>> {
 
 fn contact_expected_signer(
     contact: &MajikContact,
-    algorithms: &[String],
+    algorithms: Option<&[String]>,
 ) -> Result<ExpectedSignerV2> {
+    // Match the TypeScript client: when the caller does not specify an
+    // algorithm subset, include every registered signature key present on the
+    // contact. KEM, key-agreement and wallet keys are absent from this registry.
+    let selected_algorithms = if let Some(algorithms) = algorithms {
+        required_key_ids(algorithms)?;
+        algorithms.to_vec()
+    } else {
+        let mut selected = Vec::new();
+        for handler in SignatureHandlerRegistry::list() {
+            let has_key = contact
+                .has_public_key(handler.id)
+                .map_err(|error| SignatureClientError::Invalid(error.to_string()))?;
+            if has_key {
+                selected.push(handler.id.to_owned());
+            }
+        }
+        selected
+    };
+
+    if selected_algorithms.is_empty() {
+        return Err(SignatureClientError::Invalid(format!(
+            "Contact \"{}\" has no registered signature public keys.",
+            contact.id()
+        )));
+    }
+
     let projection = contact
-        .to_expected_signer_v2(algorithms)
+        .to_expected_signer_v2(&selected_algorithms)
         .map_err(|error| SignatureClientError::Invalid(error.to_string()))?;
     Ok(ExpectedSignerV2 {
         signer_id: projection.signer_id,
@@ -782,20 +808,23 @@ impl SignatureClient {
         refs: &[SignerRefV2<'_>],
         algorithms: Option<&[String]>,
     ) -> Result<Vec<ExpectedSignerV2>> {
-        let algorithms = selected_algorithms(algorithms);
+        // Key-derived signers retain the core V2 default profile when no
+        // explicit algorithm subset is supplied. Contacts instead project
+        // every registered signing key they actually contain.
+        let key_algorithms = selected_algorithms(algorithms);
         let mut output = Vec::with_capacity(refs.len());
         for signer in refs {
             let expected = match signer {
                 SignerRefV2::Expected(value) => value.clone(),
                 SignerRefV2::Key(key) => {
-                    SignatureCore::expected_signer_from_key_with_algorithms(key, &algorithms)?
+                    SignatureCore::expected_signer_from_key_with_algorithms(key, &key_algorithms)?
                 }
                 SignerRefV2::Contact(id) => {
                     let contacts = self.shared.lock_contacts()?;
                     let contact = contacts.get_contact(id).ok_or_else(|| {
                         SignatureClientError::Invalid(format!("Contact not found: \"{id}\""))
                     })?;
-                    contact_expected_signer(contact, &algorithms)?
+                    contact_expected_signer(contact, algorithms)?
                 }
             };
             output.push(expected);
@@ -1846,6 +1875,38 @@ mod tests {
 
         let key_ids = required_key_ids(&algorithms).expect("default algorithms are registered");
         assert_eq!(key_ids, vec![KeyId::Ed25519, KeyId::MlDsa87]);
+    }
+
+    #[test]
+    fn contact_signer_projection_defaults_to_all_registered_contact_signing_keys() {
+        use crate::contacts::majik_contact::{MajikContactData, X25519RawKey};
+
+        let mut contact = MajikContact::new(MajikContactData {
+            id: "falcon-only-contact".into(),
+            public_key: X25519RawKey::new(vec![0x11; 32]),
+            fingerprint: "falcon-only-fingerprint".into(),
+            ml_key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=".into(),
+            meta: None,
+            majikah_registered: None,
+            ed_public_key_base64: None,
+            ml_dsa_public_key_base64: None,
+        })
+        .expect("contact fixture should be valid");
+        contact
+            .set_public_key("pq:falcon-512", vec![0x22; 897])
+            .expect("Falcon public key should be stored");
+
+        let mut client = SignatureClient::in_memory();
+        client
+            .add_contact(contact)
+            .expect("contact should be stored in the client");
+
+        let expected = client
+            .build_expected_signers_v2(&[SignerRefV2::Contact("falcon-only-contact")], None)
+            .expect("contact projection should select its registered signature algorithm");
+        assert_eq!(expected.len(), 1);
+        assert_eq!(expected[0].keys.len(), 1);
+        assert_eq!(expected[0].keys[0].id, "pq:falcon-512");
     }
 
     #[test]
