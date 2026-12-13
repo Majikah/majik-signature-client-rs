@@ -107,7 +107,7 @@ fn first(mut results: Vec<VerificationResult>) -> Result<VerificationResult> {
 impl SignatureClient {
     // ── Sign ─────────────────────────────────────────────────────────────────
 
-    /// Sign `file` and embed the signature in it (or in its fallback container).
+    /// Sign `file` and embed a legacy V1 signature in it (or in its fallback container).
     pub fn sign_file_v1(
         &mut self,
         file: &[u8],
@@ -155,7 +155,7 @@ impl SignatureClient {
         self.note_history(Some(&sctx.fingerprint), note, &digest, envelope);
     }
 
-    /// Sign `file` and return the signature as a separate `.mjksig` envelope.
+    /// Sign `file` with legacy V1 and return the signature as a separate `.mjksig` envelope.
     pub fn sign_file_detached_v1(
         &mut self,
         file: &[u8],
@@ -176,7 +176,7 @@ impl SignatureClient {
         Ok(result)
     }
 
-    /// Sign one detached document using the authoritative SignRoom challenge context.
+    /// Sign one detached V1 document using the authoritative SignRoom challenge context.
     ///
     /// The low-level SDK validates and commits the session context and optional revision chain.
     /// Challenge issuance, participant authorization and challenge consumption remain server duties.
@@ -247,7 +247,7 @@ impl SignatureClient {
         self.note_history(Some(&sctx.fingerprint), note, &digest, envelope);
     }
 
-    /// Sign several files under one unlock. Each file succeeds or fails on its own.
+    /// Sign several files using legacy V1 under one unlock. Each file succeeds or fails on its own.
     pub fn batch_sign_files_v1(
         &mut self,
         files: &[(String, Vec<u8>, Option<String>)],
