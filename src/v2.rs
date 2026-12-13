@@ -2639,8 +2639,8 @@ mod tests {
         let context = OpContext::default();
 
         let v2 = client
-            .sign_versioned(content, None, &context)
-            .expect("omitted protocol selection should sign with V2");
+            .sign(content, None, &context)
+            .expect("the unsuffixed signing API should default to V2");
         assert_eq!(v2.protocol_version, 2);
         assert!(matches!(&v2.signature, MajikSignatureRecordInput::V2(_)));
         assert!(v2.content_hash_algorithm.is_some());
@@ -2655,7 +2655,7 @@ mod tests {
         assert!(verified_v2.is_valid());
 
         let v1 = client
-            .sign_versioned(content, Some(&VersionedSignOptions::V1(None)), &context)
+            .sign(content, Some(&VersionedSignOptions::V1(None)), &context)
             .expect("explicit V1 selection should preserve legacy signing");
         assert_eq!(v1.protocol_version, 1);
         assert!(matches!(&v1.signature, MajikSignatureRecordInput::V1(_)));
@@ -2669,6 +2669,65 @@ mod tests {
             .expect("V1 record should dispatch to V1 verification");
         assert_eq!(verified_v1.protocol_version(), 1);
         assert!(verified_v1.is_valid());
+
+        // The older versioned entry point remains an equivalent dispatch alias.
+        let aliased = client
+            .sign_versioned(content, None, &context)
+            .expect("versioned facade remains available");
+        assert_eq!(aliased.protocol_version, 2);
+        assert!(matches!(aliased.signature, MajikSignatureRecordInput::V2(_)));
+
+        let json = client.sign_to_json(content, None, &context).expect("V2 JSON");
+        assert_eq!(json["version"], 2);
+        let serialized = client
+            .sign_and_serialize(content, None, &context)
+            .expect("V2 portable serialization");
+        assert!(!serialized.is_empty());
+        let detached = client
+            .sign_and_detach(content, None, &context)
+            .expect("V2 detached JSON");
+        let detached_json: Value = serde_json::from_str(&detached).expect("detached JSON");
+        assert_eq!(detached_json["version"], 2);
+    }
+
+    #[test]
+    fn unsuffixed_file_signing_defaults_to_v2_and_allows_explicit_v1() {
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("Default file signing"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+        let context = OpContext::default();
+
+        let v2 = client
+            .sign_file(b"V2 default file signing", None, &context)
+            .expect("unsuffixed file signing should default to V2");
+        assert_eq!(v2.protocol_version(), 2);
+        let verified_v2 = client
+            .verify_file_versioned(v2.blob(), None, &context)
+            .expect("V2 file should verify through version dispatch");
+        assert_eq!(verified_v2.protocol_version(), 2);
+        assert!(verified_v2.is_valid());
+
+        let v1_options = VersionedFileSignOptions::V1(SignFileOptions {
+            mime_type: Some("text/plain".into()),
+            ..Default::default()
+        });
+        let v1 = client
+            .sign_file(b"V1 explicit file signing", Some(&v1_options), &context)
+            .expect("explicit V1 file signing should remain available");
+        assert_eq!(v1.protocol_version(), 1);
     }
 
     #[test]
