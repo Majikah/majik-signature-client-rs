@@ -1272,8 +1272,10 @@ mod tests {
         }
 
         let file_content = b"V2 embedded file verification history test";
-        let mut file_options = SignFileV2Options::default();
-        file_options.mime_type = Some("text/plain".into());
+        let file_options = SignFileV2Options {
+            mime_type: Some("text/plain".into()),
+            ..Default::default()
+        };
         let file_signed = client
             .sign_file_v2(file_content, &file_options, &OpContext::default())
             .expect("embedded V2 file signing should succeed");
