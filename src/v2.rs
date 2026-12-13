@@ -1270,5 +1270,35 @@ mod tests {
             );
             assert_eq!(entry.operation.digest, signed.content_hash.hash);
         }
+
+        let file_content = b"V2 embedded file verification history test";
+        let mut file_options = SignFileV2Options::default();
+        file_options.mime_type = Some("text/plain".into());
+        let file_signed = client
+            .sign_file_v2(file_content, &file_options, &OpContext::default())
+            .expect("embedded V2 file signing should succeed");
+        let verify_options = VerifyFileV2Options {
+            expected_signers: Some(vec![expected.clone()]),
+            ..Default::default()
+        };
+        let file_verified = client
+            .verify_file_v2(&file_signed.blob, Some(&verify_options))
+            .expect("embedded V2 file verification should complete");
+        assert!(file_verified.valid);
+
+        let file_hash = file_signed.signature.to_json().content_hash;
+        let file_reference = format!("{}:{}", file_hash.alg, file_hash.hash);
+        let history = client.list_history_for_active_account();
+        for history_type in [HistoryType::Sign, HistoryType::Verify] {
+            let entry = history
+                .iter()
+                .find(|entry| {
+                    entry.reference_id == file_reference && entry.history_type == history_type
+                })
+                .expect("embedded V2 file operation should be recorded");
+            assert_eq!(entry.operation.digest_algorithm.as_deref(), Some(file_hash.alg.as_str()));
+            assert_eq!(entry.operation.digest_entry.as_ref(), Some(&file_hash));
+            assert_eq!(entry.operation.digest, file_hash.hash);
+        }
     }
 }
