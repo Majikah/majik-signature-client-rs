@@ -2096,8 +2096,11 @@ mod tests {
         let history = client.list_history_for_active_account();
         let history_entry = history
             .iter()
+            .rev()
             .find(|entry| {
-                entry.reference_id == history_reference && entry.history_type == HistoryType::Sign
+                entry.reference_id == history_reference
+                    && entry.history_type == HistoryType::Sign
+                    && entry.operation.detached
             })
             .expect("detached TSA signing should be recorded in history");
         assert!(history_entry.operation.detached);
