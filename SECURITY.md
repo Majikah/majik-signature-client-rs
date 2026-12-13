@@ -37,7 +37,7 @@ The fuzz harnesses cover IPC file input decoding, contact-card/share-string impo
     cargo +nightly fuzz run contact_import
     cargo +nightly fuzz run signature_containers
 
-GitHub Actions runs short scheduled and manually-triggered fuzz smoke sessions. A smoke session is not a substitute for sustained fuzzing or a security audit.
+GitHub Actions runs short fuzz smoke sessions in pull-request CI, on a weekly schedule, and by manual dispatch. A smoke session is not a substitute for sustained fuzzing or a security audit.
 
 ## Supported versions
 
