@@ -296,7 +296,9 @@ impl SignatureClient {
         now: Option<Timestamp>,
         ctx: &OpContext,
     ) -> Result<VerificationResultV2> {
-        let verified = signature.verify(content, expected_signer, now);
+        let verified = signature
+            .verify(content, expected_signer, now)
+            .map_err(SignatureClientError::from);
         let result = self.report("verifyV2", verified)?;
         let record = signature.to_json();
         let hash = result
