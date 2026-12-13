@@ -5,7 +5,7 @@
 - Align direct crypto dependencies with the published `majik-key 1.4.0`, `majik-key-client 1.4.0`, `majik-signature 2.2.0`, and `majik-file 1.2.1` crates.
 - Migrate contact persistence, events, IPC DTOs, and backups to the versioned Majik Contact V2 model while normalizing legacy V1 contact cards at import.
 - Add explicit algorithm-agile V2 client APIs for content and file operations, envelope/policy inspection, revision chains, signing order, seals, chain anchors, MJKSMAP batch and streaming workflows, SignRoom sessions, and TSA tokens.
-- Restrict V2 algorithm selection to registered signature algorithms; KEM/key-agreement identifiers cannot be used as signing algorithms.
+- Restrict V2 algorithm selection to registered signature algorithms; contacts default to all registered signature public keys they contain, while KEM/key-agreement identifiers cannot be used as signing algorithms.
 - Preserve algorithm-tagged V2 digests in history records and V2 sign/verify event payloads, with regression coverage for legacy wire compatibility.
 - Align Office streaming ZIP canonicalization with the core handler by rejecting duplicate entry names.
 - Add V2-default versioned content and file facades with explicit V1 overrides; embedded file verification detects its record version, while detached verification requires a versioned envelope input. Detached V2 file signing can attach a supplied TSA token and rebuild the `.mjksig` envelope. Embedded V2 file signing also exposes metadata-only history retention.
