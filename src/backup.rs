@@ -1,9 +1,11 @@
 //! Backups: a 6-byte magic header + `MajikCompressedJson` (zstd) payload, byte-compatible with the
 //! TS `backupContacts` / `backupStamps` / `backupAppData` formats.
 
+use flate2::read::MultiGzDecoder;
 use majik_cjson::MajikCompressedJson;
 use majik_key_client::ClientEvent;
 use serde::{Deserialize, Serialize};
+use std::io::Read;
 
 use crate::client::SignatureClient;
 use crate::contacts::majik_contact::{MajikContact, MajikContactGroup};
@@ -22,6 +24,11 @@ pub const MAGIC_STAMPS: [u8; MAGIC_SIZE] = [0x53, 0x54, 0x4d, 0x50, 0x00, 0x01];
 pub const MAGIC_CONTACTS: [u8; MAGIC_SIZE] = [0x4d, 0x4a, 0x4b, 0x43, 0x00, 0x01];
 /// `"MJKA"` + version 1.
 pub const MAGIC_APP_DATA: [u8; MAGIC_SIZE] = [0x4d, 0x4a, 0x4b, 0x41, 0x00, 0x01];
+/// Maximum compressed backup accepted from an untrusted source.
+pub const MAX_BACKUP_COMPRESSED_BYTES: usize = 64 * 1024 * 1024;
+/// Maximum JSON bytes produced by decompressing an untrusted backup.
+pub const MAX_BACKUP_DECOMPRESSED_BYTES: u64 = 128 * 1024 * 1024;
+const MJKC_MAGIC: &[u8; 4] = b"MJKC";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -120,17 +127,57 @@ fn pack<T: Serialize + serde::de::DeserializeOwned>(
     payload: T,
 ) -> Result<Vec<u8>> {
     let body = MajikCompressedJson::<T>::from_payload(payload)?.to_binary();
+    if body.len().saturating_add(MAGIC_SIZE) > MAX_BACKUP_COMPRESSED_BYTES {
+        return Err(SignatureClientError::Invalid(
+            "Generated backup exceeds the compressed size limit".into(),
+        ));
+    }
     let mut out = Vec::with_capacity(MAGIC_SIZE + body.len());
     out.extend_from_slice(magic);
     out.extend_from_slice(&body);
     Ok(out)
 }
 
-fn unpack<T: Serialize + serde::de::DeserializeOwned>(
+/// Decompress a framed MJKC payload without allowing an attacker-controlled expansion to allocate
+/// an unbounded Vec. MultiGzDecoder matches majik-cjson's concatenated-member behavior.
+fn decompress_cjson_payload<T: serde::de::DeserializeOwned>(
+    framed: &[u8],
+    label: &str,
+    max_decompressed_bytes: u64,
+) -> Result<T> {
+    if framed.len() <= MJKC_MAGIC.len() || !framed.starts_with(MJKC_MAGIC) {
+        return Err(SignatureClientError::Invalid(format!(
+            "{label} backup: invalid compressed JSON frame"
+        )));
+    }
+    let decoder = MultiGzDecoder::new(&framed[MJKC_MAGIC.len()..]);
+    let mut payload = Vec::new();
+    decoder
+        .take(max_decompressed_bytes.saturating_add(1))
+        .read_to_end(&mut payload)
+        .map_err(|error| {
+            SignatureClientError::Invalid(format!("{label} backup: decompression failed: {error}"))
+        })?;
+    if payload.len() as u64 > max_decompressed_bytes {
+        return Err(SignatureClientError::Invalid(format!(
+            "{label} backup exceeds the decompressed size limit"
+        )));
+    }
+    serde_json::from_slice(&payload).map_err(|error| {
+        SignatureClientError::Invalid(format!("{label} backup contains invalid JSON: {error}"))
+    })
+}
+
+fn unpack<T: serde::de::DeserializeOwned>(
     bytes: &[u8],
     magic: &[u8; MAGIC_SIZE],
     label: &str,
 ) -> Result<T> {
+    if bytes.len() > MAX_BACKUP_COMPRESSED_BYTES {
+        return Err(SignatureClientError::Invalid(format!(
+            "{label} backup exceeds the compressed size limit"
+        )));
+    }
     if bytes.len() < MAGIC_SIZE {
         return Err(SignatureClientError::Invalid(format!(
             "{label} backup: buffer too small to contain a valid header."
@@ -145,9 +192,7 @@ fn unpack<T: Serialize + serde::de::DeserializeOwned>(
             )));
         }
     }
-    Ok(MajikCompressedJson::<T>::decompress(
-        bytes[MAGIC_SIZE..].to_vec(),
-    )?)
+    decompress_cjson_payload(&bytes[MAGIC_SIZE..], label, MAX_BACKUP_DECOMPRESSED_BYTES)
 }
 
 fn temp_manager(json: &ContactManagerJson) -> Result<ContactManager> {
@@ -379,5 +424,45 @@ impl SignatureClient {
             stamps,
             preferences,
         })
+    }
+}
+
+#[cfg(test)]
+mod security_boundary_tests {
+    use super::*;
+    use flate2::{write::GzEncoder, Compression};
+    use std::io::Write;
+
+    fn cjson_for(payload: &[u8]) -> Vec<u8> {
+        let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+        encoder.write_all(payload).unwrap();
+        let gzip = encoder.finish().unwrap();
+        let mut framed = MJKC_MAGIC.to_vec();
+        framed.extend_from_slice(&gzip);
+        framed
+    }
+
+    #[test]
+    fn backup_roundtrip_uses_bounded_compatible_mjkc_decode() {
+        let value = serde_json::json!({ "items": ["one", "two"] });
+        let bytes = pack(&MAGIC_APP_DATA, value.clone()).unwrap();
+        let restored: serde_json::Value = unpack(&bytes, &MAGIC_APP_DATA, "test backup").unwrap();
+        assert_eq!(restored, value);
+    }
+
+    #[test]
+    fn rejects_decompression_bombs_at_the_output_boundary() {
+        let bomb = cjson_for(&vec![b'x'; 2 * 1024 * 1024]);
+        let error =
+            decompress_cjson_payload::<Vec<u8>>(&bomb, "test backup", 1024 * 1024).unwrap_err();
+        assert!(error.to_string().contains("decompressed size limit"));
+    }
+
+    #[test]
+    fn rejects_invalid_nested_mjkc_magic() {
+        let error =
+            decompress_cjson_payload::<serde_json::Value>(b"NOPE\\x1f\\x8b", "test backup", 1024)
+                .unwrap_err();
+        assert!(error.to_string().contains("compressed JSON frame"));
     }
 }

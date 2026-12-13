@@ -15,6 +15,9 @@ use super::error::{ContactManagerError, Result};
 
 /// A card is a few KB (ML-KEM + ML-DSA public keys). Anything near this cap is not a card.
 pub const MAX_DECOMPRESSED_BYTES: u64 = 1024 * 1024;
+/// Maximum compressed contact-card bytes accepted before Base64 decoding.
+pub const MAX_COMPRESSED_BYTES: usize = 2 * 1024 * 1024;
+const MAX_COMPRESSED_BASE64_CHARS: usize = MAX_COMPRESSED_BYTES.div_ceil(3) * 4;
 
 fn merr(msg: impl Into<String>) -> ContactManagerError {
     ContactManagerError::Manager(msg.into())
@@ -78,9 +81,16 @@ pub fn export_compressed(contact: &MajikContact) -> Result<String> {
 }
 
 pub fn import_compressed(base64_str: &str) -> Result<MajikContact> {
+    let encoded = base64_str.trim();
+    if encoded.len() > MAX_COMPRESSED_BASE64_CHARS {
+        return Err(merr("Compressed contact exceeds the compressed size limit"));
+    }
     let compressed = STANDARD
-        .decode(base64_str.trim())
+        .decode(encoded)
         .map_err(|e| merr(format!("Invalid base64: {e}")))?;
+    if compressed.len() > MAX_COMPRESSED_BYTES {
+        return Err(merr("Compressed contact exceeds the compressed size limit"));
+    }
     let mut out = Vec::new();
     GzDecoder::new(&compressed[..])
         .take(MAX_DECOMPRESSED_BYTES + 1)
@@ -91,4 +101,16 @@ pub fn import_compressed(base64_str: &str) -> Result<MajikContact> {
     }
     let json = String::from_utf8(out).map_err(|_| merr("Contact is not valid UTF-8"))?;
     contact_from_card_json(&json)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_oversized_compressed_contact_before_base64_decode() {
+        let input = "A".repeat(MAX_COMPRESSED_BASE64_CHARS + 1);
+        let error = import_compressed(&input).unwrap_err();
+        assert!(error.to_string().contains("compressed size limit"));
+    }
 }
