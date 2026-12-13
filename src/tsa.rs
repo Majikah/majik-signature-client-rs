@@ -76,7 +76,7 @@ impl SignatureClient {
         options: &SignFileOptions,
         ctx: &OpContext,
     ) -> Result<(String, MajikTsaRequest)> {
-        let result = self.sign_file(file, options, ctx)?;
+        let result = self.sign_file_v1(file, options, ctx)?;
         let request = result.signature.build_tsa_request_payload();
         let token = self.store_pending(PendingTsa::Embedded {
             signature: result.signature,
@@ -113,7 +113,7 @@ impl SignatureClient {
         options: &SignDetachedFileOptions,
         ctx: &OpContext,
     ) -> Result<(String, MajikTsaRequest)> {
-        let result = self.sign_file_detached(file, options, ctx)?;
+        let result = self.sign_file_detached_v1(file, options, ctx)?;
         let request = result.signature.build_tsa_request_payload();
         let token = self.store_pending(PendingTsa::Detached {
             signature: result.signature,
