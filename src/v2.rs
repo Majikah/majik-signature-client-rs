@@ -16,11 +16,11 @@ use majik_signature::protocol::v2::types::{
 use majik_signature::{
     CanSignResultV2, EnvelopeInfoV2, EnvelopeInput, EnvelopeInputV2, ExpectedSignerInput,
     ExpectedSignerV2, FileVerificationV2, MajikSignature as SignatureCore,
-    MajikSignatureRecordInput, MajikSignatureRecordV2, MajikSignatureV2JSON, SealInfoV2,
-    SignAndEmbedResult, SignDetachedResult, SignFileDetachedV2Result, SignFileV2Options,
-    SignFileV2Result, SignOptions, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2,
-    SignerKeyEntry, VerificationOutput, VerificationResultV2, VerifyFileV2Options,
-    MajikSignerPublicKeys,
+    MajikSignatureRecordInput, MajikSignatureRecordV2, MajikSignatureV2JSON, MajikSignerPublicKeys,
+    SealInfoV2, SignAndEmbedResult, SignDetachedResult, SignFileDetachedV2Result,
+    SignFileV2Options, SignFileV2Result, SignOptions, SignOptionsV2, SignatoriesFilterV2,
+    SignatoriesResultV2, SignerKeyEntry, VerificationOutput, VerificationResultV2,
+    VerifyFileV2Options,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -443,8 +443,7 @@ fn v2_file_algorithms_for_signer(
         return Ok(None);
     }
 
-    let Some((envelope, _, _)) =
-        SignatureCore::extract_envelope(file, mime_type, force_fallback)?
+    let Some((envelope, _, _)) = SignatureCore::extract_envelope(file, mime_type, force_fallback)?
     else {
         return Ok(None);
     };
