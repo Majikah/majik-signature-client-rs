@@ -107,7 +107,7 @@ impl SignatureClient {
     // ── Sign ─────────────────────────────────────────────────────────────────
 
     /// Sign `file` and embed the signature in it (or in its fallback container).
-    pub fn sign_file(
+    pub fn sign_file_v1(
         &mut self,
         file: &[u8],
         options: &SignFileOptions,
@@ -155,7 +155,7 @@ impl SignatureClient {
     }
 
     /// Sign `file` and return the signature as a separate `.mjksig` envelope.
-    pub fn sign_file_detached(
+    pub fn sign_file_detached_v1(
         &mut self,
         file: &[u8],
         options: &SignDetachedFileOptions,
@@ -788,7 +788,7 @@ impl SignatureClient {
 
     /// Add this account's signature to a file that already carries others (embedded, multi-sig).
     /// The previous signed file is passed so the version chain extends it.
-    pub fn resign_file(
+    pub fn resign_file_v1(
         &mut self,
         previous_signed_file: &[u8],
         new_file: &[u8],
@@ -797,7 +797,7 @@ impl SignatureClient {
     ) -> Result<SignAndEmbedResult> {
         let mut opts = options.clone();
         opts.prior_signed_file = Some(previous_signed_file.to_vec());
-        self.sign_file(new_file, &opts, ctx)
+        self.sign_file_v1(new_file, &opts, ctx)
     }
 
     /// Everything worth showing about a file's signatures in one call.
