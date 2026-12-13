@@ -1132,4 +1132,65 @@ mod tests {
             .expect("an empty batch requires no account");
         assert!(results.is_empty());
     }
+
+    #[test]
+    fn v2_sign_and_verify_record_algorithm_tagged_history() {
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let content = b"V2 SignatureClient integration test";
+
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("V2 integration"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+
+        let key = client
+            .keys()
+            .get_active_account_key()
+            .expect("test account should be active");
+        let expected = SignatureClient::expected_signer_v2_from_key(key, None)
+            .expect("default V2 signer keys should be available");
+
+        let signed = client
+            .sign_v2(content, None, &OpContext::default())
+            .expect("V2 signing should succeed");
+        assert_eq!(signed.protocol_version, 2);
+        assert_eq!(signed.signature.keys.len(), 2);
+        assert_eq!(signed.signature.content_hash, signed.content_hash);
+
+        let record = MajikSignatureRecordV2::from_json(signed.signature.clone())
+            .expect("signed JSON should parse as a V2 record");
+        let verified = client
+            .verify_v2(content, &record, &expected, None)
+            .expect("V2 verification should complete");
+        assert!(verified.valid);
+
+        let history = client.list_history_for_active_account();
+        let sign = history
+            .iter()
+            .find(|entry| entry.history_type == HistoryType::Sign)
+            .expect("successful V2 signing should be recorded");
+        let verify = history
+            .iter()
+            .find(|entry| entry.history_type == HistoryType::Verify)
+            .expect("V2 verification should be recorded");
+        for entry in [sign, verify] {
+            assert_eq!(
+                entry.operation.digest_algorithm.as_deref(),
+                Some(signed.content_hash.alg.as_str())
+            );
+            assert_eq!(entry.operation.digest_entry.as_ref(), Some(&signed.content_hash));
+            assert_eq!(entry.operation.digest, signed.content_hash.hash);
+        }
+    }
 }
