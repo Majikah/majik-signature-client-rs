@@ -16,6 +16,9 @@ use rusqlite::Connection;
 
 fn contact(id: &str, label: &str) -> MajikContact {
     let mut raw = vec![0u8; 32];
+    let ml_key = STANDARD.encode(b"ml-key");
+    let ed_key = STANDARD.encode([0x11u8; 32]);
+    let ml_dsa_key = STANDARD.encode([0x22u8; 64]);
     for (i, b) in id.bytes().enumerate() {
         raw[i % 32] ^= b.wrapping_add(i as u8).wrapping_add(1);
     }
@@ -23,14 +26,14 @@ fn contact(id: &str, label: &str) -> MajikContact {
         id: id.to_string(),
         public_key: X25519RawKey::new(raw),
         fingerprint: format!("fp-{id}"),
-        ml_key: "ml-key".to_string(),
+        ml_key: ml_key.clone(),
         meta: Some(MajikContactMeta {
             label: Some(label.to_string()),
             ..Default::default()
         }),
         majikah_registered: None,
-        ed_public_key_base64: Some("ed".to_string()),
-        ml_dsa_public_key_base64: Some("mldsa".to_string()),
+        ed_public_key_base64: Some(ed_key),
+        ml_dsa_public_key_base64: Some(ml_dsa_key),
     })
     .unwrap()
 }
@@ -353,7 +356,7 @@ fn export_import_json_and_compressed_roundtrip() {
     assert!(r.success, "{}", r.message);
     let imported = dst.get_contact("a").unwrap();
     assert_eq!(imported.fingerprint(), "fp-a");
-    assert_eq!(imported.ml_key(), "ml-key");
+    assert_eq!(imported.ml_key(), STANDARD.encode(b"ml-key"));
     assert_eq!(imported.meta.label.as_deref(), Some("A"));
 
     let mut dst2 = ContactManager::in_memory();
