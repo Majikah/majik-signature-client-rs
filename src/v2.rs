@@ -40,6 +40,12 @@ const DEFAULT_V2_ALGORITHMS: [&str; 2] = ["classic:ed25519", "pq:ml-dsa-87"];
 /// Maximum number of independent files accepted by the client-level batch APIs.
 const MAX_CLIENT_FILE_BATCH: usize = 10_000;
 
+struct ResolvedVersionedSigner<'a> {
+    signer_id: &'a str,
+    expected_v1: &'a MajikSignerPublicKeys,
+    expected_v2: Option<ExpectedSignerV2>,
+}
+
 /// A signer reference accepted by V2 allowlist and verification helpers.
 #[derive(Clone)]
 pub enum SignerRefV2<'a> {
@@ -886,12 +892,15 @@ impl SignatureClient {
                 )?)
             }
         };
+        let trusted_signer = ResolvedVersionedSigner {
+            signer_id: &signer_id,
+            expected_v1: &expected_v1,
+            expected_v2,
+        };
         self.verify_file_detached_versioned_with_resolved_signer(
             file,
             envelope,
-            &signer_id,
-            &expected_v1,
-            expected_v2,
+            &trusted_signer,
             options,
             context,
         )
@@ -930,12 +939,15 @@ impl SignatureClient {
                 expected_v2,
             )
         };
+        let trusted_signer = ResolvedVersionedSigner {
+            signer_id: &signer_id,
+            expected_v1: &expected_v1,
+            expected_v2,
+        };
         self.verify_file_detached_versioned_with_resolved_signer(
             file,
             envelope,
-            &signer_id,
-            &expected_v1,
-            expected_v2,
+            &trusted_signer,
             options,
             context,
         )
@@ -969,12 +981,15 @@ impl SignatureClient {
                 expected_v2,
             )
         };
+        let trusted_signer = ResolvedVersionedSigner {
+            signer_id: &signer_id,
+            expected_v1: &expected_v1,
+            expected_v2,
+        };
         self.verify_file_detached_versioned_with_resolved_signer(
             file,
             envelope,
-            &signer_id,
-            &expected_v1,
-            expected_v2,
+            &trusted_signer,
             options,
             context,
         )
@@ -984,9 +999,7 @@ impl SignatureClient {
         &mut self,
         file: &[u8],
         envelope: &VersionedFileEnvelopeInput,
-        signer_id: &str,
-        expected_v1: &MajikSignerPublicKeys,
-        expected_v2: Option<ExpectedSignerV2>,
+        trusted_signer: &ResolvedVersionedSigner<'_>,
         options: Option<&VerifyFileV2Options>,
         context: &OpContext,
     ) -> Result<VersionedFileVerifyResult> {
@@ -994,8 +1007,8 @@ impl SignatureClient {
         match envelope {
             VersionedFileEnvelopeInput::V1(envelope) => {
                 let target = VerifyTarget {
-                    public_keys: Some(expected_v1),
-                    expected_signer_id: Some(signer_id),
+                    public_keys: Some(trusted_signer.expected_v1),
+                    expected_signer_id: Some(trusted_signer.signer_id),
                     mime_type,
                     now: options.and_then(|value| value.now),
                     ..Default::default()
@@ -1004,7 +1017,7 @@ impl SignatureClient {
                     .map(VersionedFileVerifyResult::V1)
             }
             VersionedFileEnvelopeInput::V2(envelope) => {
-                let expected_v2 = expected_v2.ok_or_else(|| {
+                let expected_v2 = trusted_signer.expected_v2.clone().ok_or_else(|| {
                     SignatureClientError::Invalid(
                         "A V2 trusted signer descriptor is required for V2 detached verification."
                             .into(),
