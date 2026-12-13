@@ -11,6 +11,7 @@
 - Add V2-default versioned content and file facades with explicit V1 overrides; embedded file verification detects its record version, while detached verification requires a versioned envelope input. Detached V2 file signing can attach a supplied TSA token and rebuild the `.mjksig` envelope. Embedded V2 file signing also exposes metadata-only history retention.
 - Add trusted version-dispatched V1/V2 content, embedded-file, and detached-file verification helpers for caller-held keys, local accounts, and saved contacts; V2 signer projection follows algorithms declared by each record.
 - Normalize legacy V1 contacts during SQLite hydration and backup deserialization; strictly parse imported contact-card JSON and reject duplicate object keys.
+- Preserve V1 behavior on existing unsuffixed Rust APIs for 1.x compatibility; additive versioned content/file facades default to V2, with any unsuffixed-default change deferred to a future major release.
 - Keep legacy unsuffixed signing and file methods on their V1 compatibility surface while the additive versioned facades default to V2; add version-aware batch file verification with per-item failure isolation.
 ## 1.6.0 - 2026-11-28
 
