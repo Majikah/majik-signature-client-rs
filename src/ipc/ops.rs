@@ -1603,16 +1603,14 @@ mod security_boundary_tests {
             };
             MAX_IPC_BATCH_FILES
         ];
-        assert!(
-            load_revision_bytes(
-                &FileInput::Bytes {
-                    data: "eA==".into(),
-                    name: None,
-                    mime_type: None
-                },
-                &revisions
-            )
-            .is_err()
-        );
+        assert!(load_revision_bytes(
+            &FileInput::Bytes {
+                data: "eA==".into(),
+                name: None,
+                mime_type: None
+            },
+            &revisions
+        )
+        .is_err());
     }
 }

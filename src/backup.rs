@@ -3,9 +3,9 @@
 
 use flate2::read::MultiGzDecoder;
 use majik_cjson::MajikCompressedJson;
-use std::io::Read;
 use majik_key_client::ClientEvent;
 use serde::{Deserialize, Serialize};
+use std::io::Read;
 
 use crate::client::SignatureClient;
 use crate::contacts::majik_contact::{MajikContact, MajikContactGroup};
@@ -156,9 +156,7 @@ fn decompress_cjson_payload<T: serde::de::DeserializeOwned>(
         .take(max_decompressed_bytes.saturating_add(1))
         .read_to_end(&mut payload)
         .map_err(|error| {
-            SignatureClientError::Invalid(format!(
-                "{label} backup: decompression failed: {error}"
-            ))
+            SignatureClientError::Invalid(format!("{label} backup: decompression failed: {error}"))
         })?;
     if payload.len() as u64 > max_decompressed_bytes {
         return Err(SignatureClientError::Invalid(format!(
@@ -194,11 +192,7 @@ fn unpack<T: serde::de::DeserializeOwned>(
             )));
         }
     }
-    decompress_cjson_payload(
-        &bytes[MAGIC_SIZE..],
-        label,
-        MAX_BACKUP_DECOMPRESSED_BYTES,
-    )
+    decompress_cjson_payload(&bytes[MAGIC_SIZE..], label, MAX_BACKUP_DECOMPRESSED_BYTES)
 }
 
 fn temp_manager(json: &ContactManagerJson) -> Result<ContactManager> {
@@ -452,27 +446,23 @@ mod security_boundary_tests {
     fn backup_roundtrip_uses_bounded_compatible_mjkc_decode() {
         let value = serde_json::json!({ "items": ["one", "two"] });
         let bytes = pack(&MAGIC_APP_DATA, value.clone()).unwrap();
-        let restored: serde_json::Value =
-            unpack(&bytes, &MAGIC_APP_DATA, "test backup").unwrap();
+        let restored: serde_json::Value = unpack(&bytes, &MAGIC_APP_DATA, "test backup").unwrap();
         assert_eq!(restored, value);
     }
 
     #[test]
     fn rejects_decompression_bombs_at_the_output_boundary() {
         let bomb = cjson_for(&vec![b'x'; 2 * 1024 * 1024]);
-        let error = decompress_cjson_payload::<Vec<u8>>(&bomb, "test backup", 1024 * 1024)
-            .unwrap_err();
+        let error =
+            decompress_cjson_payload::<Vec<u8>>(&bomb, "test backup", 1024 * 1024).unwrap_err();
         assert!(error.to_string().contains("decompressed size limit"));
     }
 
     #[test]
     fn rejects_invalid_nested_mjkc_magic() {
-        let error = decompress_cjson_payload::<serde_json::Value>(
-            b"NOPE\x1f\x8b",
-            "test backup",
-            1024,
-        )
-        .unwrap_err();
+        let error =
+            decompress_cjson_payload::<serde_json::Value>(b"NOPE\\x1f\\x8b", "test backup", 1024)
+                .unwrap_err();
         assert!(error.to_string().contains("compressed JSON frame"));
     }
 }
