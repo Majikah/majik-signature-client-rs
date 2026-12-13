@@ -95,9 +95,9 @@ The crate supports both protocol generations. The normal unsuffixed content, buf
 - `sign_file(..., None, ...)` and `sign_file_detached(..., None, ...)` create V2 file records/envelopes.
 - `batch_sign_files(...)` and `sign_session_file(...)` use the V2 client batch and SignRoom session APIs.
 - `sign_batch_detached(...)` creates a V2 MJKSMAP or separate V2 detached sidecars; use `sign_batch_detached_v1(...)` only for legacy V1 MJKSMAP output.
-- `batch_sign_files(...)` and `sign_session_file(...)` use the V2 batch and SignRoom session models.
 - Pass `VersionedSignOptions::V1(...)`, `VersionedFileSignOptions::V1(...)`, or `VersionedDetachedFileSignOptions::V1(...)` for legacy V1 output.
-- The prior V1 content, buffered-file, batch, and SignRoom session signing methods remain available with explicit `*_v1` names, including `sign_v1`, `sign_text_v1`, `sign_file_v1`, `sign_file_detached_v1`, `batch_sign_files_v1`, and `sign_session_file_v1`.
+- The prior V1 content, buffered-file, batch, and SignRoom session signing methods remain available with explicit `*_v1` names, including `sign_v1`, `sign_text_v1`, `sign_file_v1`, `sign_file_detached_v1`, `batch_sign_files_v1`, `sign_session_file_v1`, and `sign_batch_detached_v1`.
+- Other V1-only operations use explicit names too: native-path streaming signers end in `_v1`, while `cosign_mjks_map_v1` and the two-step TSA methods ending in `_v1` remain legacy workflows.
 - `verify_versioned(...)` and `verify_file_versioned(...)` dispatch according to the declared record version. Detached verification takes an explicit V1 or V2 envelope input.
 - The older unsuffixed verification functions such as `verify` and `verify_file` are still V1-specific; use version-dispatched verification for V2 records.
 
