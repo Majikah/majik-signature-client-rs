@@ -10,7 +10,7 @@
 - Align Office streaming ZIP canonicalization with the core handler by rejecting duplicate entry names.
 - Add V2-default versioned content and file facades with explicit V1 overrides; embedded file verification detects its record version, while detached verification requires a versioned envelope input. Detached V2 file signing can attach a supplied TSA token and rebuild the `.mjksig` envelope. Embedded V2 file signing also exposes metadata-only history retention.
 - Normalize legacy V1 contacts during SQLite hydration and backup deserialization; strictly parse imported contact-card JSON and reject duplicate object keys.
-- Keep file-level unsuffixed APIs and the remaining application workflows under the explicit V1 compatibility surface pending a separately reviewed versioned facade.
+- Keep legacy unsuffixed signing and file methods on their V1 compatibility surface while the additive versioned facades default to V2; add version-aware batch file verification with per-item failure isolation.
 ## 1.6.0 - 2026-11-28
 
 - Align the Rust client crate and `majik-signature` dependency at 1.6.0.
