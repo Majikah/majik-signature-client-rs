@@ -10,11 +10,12 @@ use majik_key::{KeyId, MajikKey};
 use majik_signature::core::signature::SignatureHandlerRegistry;
 use majik_signature::protocol::v2::types::{IntegrityResultV2, MultiSigEnvelopeV2JSON};
 use majik_signature::{
-    CanSignResultV2, EnvelopeInfoV2, EnvelopeInputV2, ExpectedSignerV2, FileVerificationV2,
-    MajikSignature as SignatureCore, MajikSignatureRecordInput, MajikSignatureRecordV2,
-    MajikSignatureV2JSON, SealInfoV2, SignFileDetachedV2Result, SignFileV2Options,
-    SignFileV2Result, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2, SignerKeyEntry,
-    VerificationOutput, VerificationResultV2, VerifyFileV2Options,
+    CanSignResultV2, EnvelopeInfoV2, EnvelopeInputV2, ExpectedSignerInput, ExpectedSignerV2,
+    FileVerificationV2, MajikSignature as SignatureCore, MajikSignatureRecordInput,
+    MajikSignatureRecordV2, MajikSignatureV2JSON, SealInfoV2, SignFileDetachedV2Result,
+    SignFileV2Options, SignFileV2Result, SignOptions, SignOptionsV2, SignatoriesFilterV2,
+    SignatoriesResultV2, SignerKeyEntry, VerificationOutput, VerificationResultV2,
+    VerifyFileV2Options,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -24,7 +25,7 @@ use crate::contacts::majik_contact::MajikContact;
 use crate::error::{Result, SignatureClientError};
 use crate::events::{SigOnlyEvent, VerifyEventPayload};
 use crate::logs::{HistoryStatus, HistoryType, LogEnvelope};
-use crate::signing::{OpContext, OpNote, SignEventPayload};
+use crate::signing::{OpContext, OpNote, SigInput, SignEventPayload, VerifyResult};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
 /// keys and are never selected implicitly.
@@ -93,6 +94,79 @@ pub struct SignV2Result {
     pub content_hash: majik_signature::MajikHashJSON,
     pub timestamp: String,
     pub content_type: Option<String>,
+}
+
+/// Protocol-specific signing options for the version-neutral content-sign API.
+///
+/// The default is V2. Choose V1 explicitly only for a workflow that must create
+/// a legacy fixed-field signature record.
+#[derive(Debug, Clone)]
+pub enum VersionedSignOptions {
+    /// Explicit legacy V1 signing options.
+    V1(Option<SignOptions>),
+    /// Current algorithm-agile V2 options.
+    V2(Option<SignOptionsV2>),
+}
+
+impl Default for VersionedSignOptions {
+    fn default() -> Self {
+        Self::V2(None)
+    }
+}
+
+/// Result of signing content through the version-neutral client facade.
+#[derive(Debug, Clone)]
+pub struct VersionedSignResult {
+    /// Parsed signature record, retaining its actual wire version.
+    pub signature: MajikSignatureRecordInput,
+    /// Selected wire protocol version (1 or 2).
+    pub protocol_version: u8,
+    pub signer_id: String,
+    /// Compatibility digest string; V1 uses its legacy representation, V2 uses lowercase hex.
+    pub content_hash: String,
+    /// Present only for an algorithm-tagged V2 digest.
+    pub content_hash_algorithm: Option<String>,
+    /// Complete algorithm-tagged V2 digest, when applicable.
+    pub content_hash_entry: Option<majik_signature::MajikHashJSON>,
+    pub timestamp: String,
+    pub content_type: Option<String>,
+}
+
+impl VersionedSignResult {
+    /// Serialize the exact V1 or V2 signature record into its portable Base64 form.
+    pub fn serialize(&self) -> Result<String> {
+        match &self.signature {
+            MajikSignatureRecordInput::V1(signature) => Ok(signature.serialize()?),
+            MajikSignatureRecordInput::V2(signature) => Ok(signature.serialize()?),
+        }
+    }
+}
+
+/// Version-specific content-verification result returned by the versioned client facade.
+#[derive(Debug, Clone)]
+pub enum VersionedVerifyResult {
+    /// Legacy V1 verification result.
+    V1(VerifyResult),
+    /// Algorithm-agile V2 verification result.
+    V2(VerificationResultV2),
+}
+
+impl VersionedVerifyResult {
+    /// Whether the selected protocol's cryptographic verification succeeded.
+    pub fn is_valid(&self) -> bool {
+        match self {
+            Self::V1(result) => result.result.valid,
+            Self::V2(result) => result.valid,
+        }
+    }
+
+    /// Wire protocol version of the verified record.
+    pub fn protocol_version(&self) -> u8 {
+        match self {
+            Self::V1(_) => 1,
+            Self::V2(_) => 2,
+        }
+    }
 }
 
 fn selected_algorithms(algorithms: Option<&[String]>) -> Vec<String> {
@@ -216,6 +290,100 @@ fn record_v2_file_verification_history(
 }
 
 impl SignatureClient {
+    /// Sign content using the versioned client facade. Omitting options selects
+    /// V2 with the default Ed25519 + ML-DSA-87 hybrid profile. Use
+    /// [VersionedSignOptions::V1] only when legacy V1 output is required.
+    ///
+    /// The existing V1-specific `sign` method remains available unchanged for
+    /// source compatibility; new integrations should prefer this method.
+    pub fn sign_versioned(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedSignResult> {
+        match options.cloned().unwrap_or_default() {
+            VersionedSignOptions::V1(options) => {
+                let signed = self.sign(content, options.as_ref(), context)?;
+                let serialized = signed.signature.to_json();
+                let signature = SignatureCore::from_v1_json(&serialized)?;
+                Ok(VersionedSignResult {
+                    signature: MajikSignatureRecordInput::V1(signature),
+                    protocol_version: 1,
+                    signer_id: signed.signer_id,
+                    content_hash: signed.content_hash,
+                    content_hash_algorithm: None,
+                    content_hash_entry: None,
+                    timestamp: signed.timestamp,
+                    content_type: signed.content_type,
+                })
+            }
+            VersionedSignOptions::V2(options) => {
+                let signed = self.sign_v2(content, options.as_ref(), context)?;
+                let signature = SignatureCore::from_v2_json(signed.signature.clone())?;
+                Ok(VersionedSignResult {
+                    signature: MajikSignatureRecordInput::V2(signature),
+                    protocol_version: 2,
+                    signer_id: signed.signer_id,
+                    content_hash: signed.content_hash.hash.clone(),
+                    content_hash_algorithm: Some(signed.content_hash.alg.clone()),
+                    content_hash_entry: Some(signed.content_hash),
+                    timestamp: signed.timestamp,
+                    content_type: signed.content_type,
+                })
+            }
+        }
+    }
+
+    /// Verify content by the parsed record's declared version. When no trusted
+    /// signer is supplied, the verifier uses the record's embedded public keys;
+    /// those keys are self-asserted and must not be treated as an identity trust
+    /// decision. Pass an independently authenticated `ExpectedSignerInput`
+    /// whenever signer identity matters.
+    pub fn verify_versioned(
+        &mut self,
+        content: &[u8],
+        signature: &MajikSignatureRecordInput,
+        expected_signer: Option<&ExpectedSignerInput>,
+        now: Option<Timestamp>,
+        context: &OpContext,
+    ) -> Result<VersionedVerifyResult> {
+        let embedded_signer = match signature {
+            MajikSignatureRecordInput::V1(record) => {
+                ExpectedSignerInput::V1(record.extract_public_keys()?)
+            }
+            MajikSignatureRecordInput::V2(record) => {
+                ExpectedSignerInput::V2(record.extract_public_keys())
+            }
+        };
+        let trust = expected_signer.unwrap_or(&embedded_signer);
+
+        match (signature, trust) {
+            (MajikSignatureRecordInput::V1(record), ExpectedSignerInput::V1(keys)) => self
+                .verify(
+                    content,
+                    SigInput::Signature(record.clone()),
+                    Some(keys),
+                    now,
+                    context.source,
+                )
+                .map(VersionedVerifyResult::V1),
+            (MajikSignatureRecordInput::V2(record), ExpectedSignerInput::V2(keys)) => self
+                .verify_v2_with_context(content, record, keys, now, context)
+                .map(VersionedVerifyResult::V2),
+            (MajikSignatureRecordInput::V1(_), ExpectedSignerInput::V2(_)) => {
+                Err(SignatureClientError::Invalid(
+                    "V1 signature records require V1 trusted public keys.".into(),
+                ))
+            }
+            (MajikSignatureRecordInput::V2(_), ExpectedSignerInput::V1(_)) => {
+                Err(SignatureClientError::Invalid(
+                    "V2 signature records require an algorithm-tagged V2 trusted signer.".into(),
+                ))
+            }
+        }
+    }
+
     /// Derive a V2 trusted-signer descriptor from a caller-held Majik Key.
     ///
     /// The result is a verification input, not proof that the identity is
