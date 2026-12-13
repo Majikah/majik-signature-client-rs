@@ -3,7 +3,10 @@
 //! These APIs are intentionally separate from the legacy `FileInput::load()` path, which
 //! materialises inputs into `Vec<u8>` and keeps its existing 1 GiB safety ceiling. Streaming
 //! operations accept native paths, use fixed-size buffers, and never return the source file as
-//! base64. Format-aware rewriting covers PDF, ISO-BMFF (MP4/MOV), PNG/JPEG, MP3, FLAC,
+//! base64. The current single-file embedded/detached signing and verification surface is V1-only;
+//! V2-default buffered signing is exposed separately through `crate::v2`. V2 reader-based content
+//! and batch operations are provided by their dedicated APIs. Format-aware rewriting covers PDF,
+//! ISO-BMFF (MP4/MOV), PNG/JPEG, MP3, FLAC,
 //! WAV, and universal-trailer containers such as Matroska/WebM. Only bounded container metadata
 //! is held in memory; large image, audio, and video payloads are copied and hashed in chunks.
 
