@@ -149,7 +149,7 @@ pub struct VersionedDetachedFileSignOptionsV2 {
 #[derive(Debug, Clone)]
 pub enum VersionedDetachedFileSignOptions {
     /// Explicit legacy V1 detached-file options.
-    V1(SignDetachedFileOptions),
+    V1(Box<SignDetachedFileOptions>),
     /// Current V2 options, with optional timestamp attachment.
     V2(Box<VersionedDetachedFileSignOptionsV2>),
 }
@@ -1991,7 +1991,7 @@ mod tests {
         assert!(verified_detached_v2.is_valid());
 
         let detached_v1_options =
-            VersionedDetachedFileSignOptions::V1(SignDetachedFileOptions::default());
+            VersionedDetachedFileSignOptions::V1(Box::default());
         let detached_v1 = client
             .sign_file_detached_versioned(file, Some(&detached_v1_options), &context)
             .expect("explicit detached V1 override should use the legacy signer");
