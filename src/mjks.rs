@@ -109,7 +109,7 @@ impl SignatureClient {
     // ── Sign ─────────────────────────────────────────────────────────────────
 
     /// Sign many files with detached envelopes, as one `.mjksmap` or as separate `.mjksig`s.
-    pub fn sign_batch_detached(
+    pub fn sign_batch_detached_v1(
         &mut self,
         files: &[BatchFileInput],
         options: &BatchSignOptions,
@@ -159,7 +159,7 @@ impl SignatureClient {
     }
 
     /// Add this account's signature to every listed file's entry in an existing map.
-    pub fn cosign_mjks_map(
+    pub fn cosign_mjks_map_v1(
         &mut self,
         map: MjksMapInput,
         files: &[BatchVerifyInput],
