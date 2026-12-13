@@ -19,7 +19,7 @@ The client combines key-account lifecycle access (`keys()` / `keys_mut()`) with 
 
 The client provides an explicit V2-first API surface under the `v2` module and as suffixed methods on `SignatureClient`. These methods use the V2 core facade from `majik-signature 2.2.0`, preserve namespaced key identifiers and tagged hash values, and do not flatten signer records into the legacy Ed25519 / ML-DSA-only representation.
 
-The default V2 signing profile is **Ed25519 + ML-DSA-87**. Callers may select other registered signature algorithms through the V2 options. Only signing key families are accepted; KEM and key-agreement identifiers are not used as signature algorithms.
+The default V2 signing profile is **Ed25519 + ML-DSA-87**. Callers may select other registered signature algorithms through the V2 options. Only signing key families are accepted; KEM and key-agreement identifiers are not used as signature algorithms. When building a signer from a contact without an explicit algorithm subset, the client selects every registered signature algorithm present on that contact; this keeps contact projection crypto-agile without selecting KEM, key-agreement, or wallet keys.
 
 ```rust
 use majik_signature::{SignFileV2Options, SignOptionsV2};
@@ -52,7 +52,7 @@ let _ = (signed, info);
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-The V2 client surface includes algorithm-aware signer construction, content and file signing/verification, detached evidence, envelope/policy inspection, allowlists and signatory state, seals, revision-chain and signing-order verification, both client-level per-file batch fan-out and core-native MJKSMAP buffered/streaming batch operations, SignRoom session signing/verification, and TSA token issuance/attachment/verification. The client-level batch fan-out unlocks once, returns one result per input, and records history per successful file; MJKSMAP batch signing instead creates one manifest or separate detached sidecars. V2 verification accepts trusted signer inputs explicitly; embedded keys alone are self-asserted and are not an identity trust decision.
+The V2 client surface includes algorithm-aware signer construction, content and file signing/verification, detached evidence, envelope/policy inspection, allowlists and signatory state, seals, revision-chain and signing-order verification, client-level batch signing and version-aware batch verification, core-native MJKSMAP buffered/streaming batch operations, SignRoom session signing/verification, and TSA token issuance/attachment/verification. The V2 batch-signing fan-out unlocks once, returns one result per input, and records history per successful file; `batch_verify_files` accepts mixed V1/V2 embedded files, applies shared trust options and per-file MIME overrides, preserves input order, and isolates individual failures. MJKSMAP batch signing instead creates one manifest or separate detached sidecars. V2 verification accepts trusted signer inputs explicitly; embedded keys alone are self-asserted and are not an identity trust decision.
 
 **Versioned content API:** `sign_versioned(content, None, context)` defaults to V2 and returns a version-tagged record; pass `Some(&VersionedSignOptions::V1(None))` only when a legacy V1 record is required. `verify_versioned` dispatches from the record's declared version and accepts an optional version-matched `ExpectedSignerInput`. Omitting that trust input verifies against embedded, self-asserted keys only; authenticate the signer independently before treating the result as proof of identity.
 
