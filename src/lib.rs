@@ -85,11 +85,10 @@ pub use streaming::{
 /// V2 signer references and signing results.
 pub use v2::{
     BatchSignFileInputV2, BatchSignFileOutputV2, BatchVerifyFileInput, BatchVerifyFileOutput,
-    SealV2Result, SignV2Result, SignerRefV2,
-    VersionedDetachedFileSignOptions, VersionedDetachedFileSignOptionsV2,
-    VersionedFileEnvelopeInput, VersionedFileSignOptions, VersionedFileSignOptionsV2,
-    VersionedFileSignResult, VersionedFileVerifyOptions, VersionedFileVerifyResult,
-    VersionedSignOptions, VersionedSignResult, VersionedVerifyResult,
+    SealV2Result, SignV2Result, SignerRefV2, VersionedDetachedFileSignOptions,
+    VersionedDetachedFileSignOptionsV2, VersionedFileEnvelopeInput, VersionedFileSignOptions,
+    VersionedFileSignOptionsV2, VersionedFileSignResult, VersionedFileVerifyOptions,
+    VersionedFileVerifyResult, VersionedSignOptions, VersionedSignResult, VersionedVerifyResult,
 };
 
 /// Contact manager compatibility namespace.
