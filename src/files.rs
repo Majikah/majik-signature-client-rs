@@ -180,7 +180,7 @@ impl SignatureClient {
     ///
     /// The low-level SDK validates and commits the session context and optional revision chain.
     /// Challenge issuance, participant authorization and challenge consumption remain server duties.
-    pub fn sign_session_file(
+    pub fn sign_session_file_v1(
         &mut self,
         file: &[u8],
         options: &SessionFileSignOptions,
@@ -248,7 +248,7 @@ impl SignatureClient {
     }
 
     /// Sign several files under one unlock. Each file succeeds or fails on its own.
-    pub fn batch_sign_files(
+    pub fn batch_sign_files_v1(
         &mut self,
         files: &[(String, Vec<u8>, Option<String>)],
         options: &SignFileOptions,
