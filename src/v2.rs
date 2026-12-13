@@ -647,12 +647,15 @@ impl SignatureClient {
             })?;
             match signature {
                 MajikSignatureRecordInput::V1(_) => {
-                    ExpectedSignerInput::V1(MajikSignatureV1::expected_signer_from_key(key)?)
+                    ExpectedSignerInput::V1(MajikSignatureV1::public_keys_from_majik_key(key)?)
                 }
                 MajikSignatureRecordInput::V2(record) => {
                     let algorithms = record.algorithms();
                     required_key_ids(&algorithms)?;
-                    ExpectedSignerInput::V2(SignatureCore::expected_signer_from_key_with_algorithms(key, &algorithms)?)
+                    ExpectedSignerInput::V2(SignatureCore::expected_signer_from_key_with_algorithms(
+                        key,
+                        &algorithms,
+                    )?)
                 }
             }
         };
