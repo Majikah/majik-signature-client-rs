@@ -717,7 +717,11 @@ impl SignatureClient {
         {
             let fp = self.active_fingerprint();
             let mut note = OpNote::new(&hash, HistoryType::Verify, source);
-            note.status = HistoryStatus::Success;
+            note.status = if verified.result.valid {
+                HistoryStatus::Success
+            } else {
+                HistoryStatus::Failed
+            };
             note.valid = Some(verified.result.valid);
             self.note_history(fp.as_deref(), note, &hash, None);
         }
