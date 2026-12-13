@@ -1057,10 +1057,11 @@ mod tests {
         drop(output);
 
         let source = OpenedStreamFile::open(&source_path, Some(mime)).unwrap();
-        assert!(
-            build_plan(&source, None).is_err(),
-            "Office streaming must reject duplicate ZIP entry names"
-        );
+        assert!(matches!(
+            build_plan(&source, None),
+            Err(SignatureClientError::Invalid(message))
+                if message.contains("duplicate entry name")
+        ));
     }
 
     #[test]
