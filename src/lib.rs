@@ -86,7 +86,8 @@ pub use streaming::{
 pub use v2::{
     BatchSignFileInputV2, BatchSignFileOutputV2, SealV2Result, SignV2Result, SignerRefV2,
     VersionedDetachedFileSignOptions, VersionedDetachedFileSignOptionsV2,
-    VersionedFileEnvelopeInput, VersionedFileSignOptions, VersionedFileSignResult,
+    VersionedFileEnvelopeInput, VersionedFileSignOptions, VersionedFileSignOptionsV2,
+    VersionedFileSignResult,
     VersionedFileVerifyOptions, VersionedFileVerifyResult, VersionedSignOptions,
     VersionedSignResult, VersionedVerifyResult,
 };
