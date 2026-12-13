@@ -2598,7 +2598,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn batch_file_verification_dispatches_versions_and_isolates_failures() {
         use majik_key::MnemonicLanguage;
