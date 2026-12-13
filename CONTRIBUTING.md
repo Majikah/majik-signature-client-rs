@@ -132,7 +132,7 @@ Fuzz smoke results are not a substitute for sustained fuzzing, code review, or a
 
 ## Design and API conventions
 
-- Make the unsuffixed content and buffered-file signing APIs default to V2. Keep V1 signing available through explicit `*_v1` methods and `Versioned*Options::V1` variants; do not coerce V2 records into V1 structs or drop algorithm/hash identifiers.
+- Make the unsuffixed content, buffered-file, batch, and SignRoom session signing APIs default to V2. Keep V1 signing available through explicit `*_v1` methods and `Versioned*Options::V1` variants; do not coerce V2 records into V1 structs or drop algorithm/hash identifiers.
 - New version-aware helpers should dispatch from an explicit record/envelope version. Detached envelopes should carry an explicit version input rather than relying on ambiguous fallback parsing.
 - Resolve identity-sensitive verification against independently trusted public keys, accounts, or contacts. Embedded keys are self-asserted.
 - Do not treat key-agreement/KEM algorithms as signing algorithms.
