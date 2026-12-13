@@ -45,8 +45,7 @@ impl<'de> Deserialize<'de> for ContactDirectoryData {
             .contacts
             .into_iter()
             .map(|value| {
-                let contact = MajikContact::from_json(value)
-                    .map_err(serde::de::Error::custom)?;
+                let contact = MajikContact::from_json(value).map_err(serde::de::Error::custom)?;
                 contact.to_json().map_err(serde::de::Error::custom)
             })
             .collect::<std::result::Result<Vec<_>, D::Error>>()?;
