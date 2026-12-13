@@ -62,16 +62,24 @@ The root also re-exports the dependency namespaces `majik_key_client`, `majik_fi
 
 ### 4.1 Content operations
 
-The versioned content facade is the recommended entry point when a record may be V1 or V2:
+The unsuffixed content-signing methods are the normal entry points and default to V2:
 
-- `sign_versioned(content, options, context)` — emits V2 when options are omitted; use `VersionedSignOptions::V1` for legacy output.
+- `sign(content, options, context)` — dispatches through the versioned surface; `None` emits V2 with Ed25519 + ML-DSA-87.
+- `sign_text(text, options, context)` — same V2-default behavior, adding `text/plain` when no content type is supplied.
+- `sign_content(content, options, context)` — V2-default signing with the provided content metadata.
+- `sign_and_serialize(...)`, `sign_to_json(...)`, and `sign_and_detach(...)` — serialization/JSON conveniences that preserve the selected protocol schema.
+- Pass `VersionedSignOptions::V1(...)` to any of these methods when a V1 record is required.
+- `sign_versioned(...)` is retained as an equivalent explicit version-dispatch entry point.
+
+Version-dispatched verification:
+
 - `verify_versioned(content, record, expected_signer, now, context)` — dispatches from the record's declared protocol version.
 - `verify_versioned_with_key(...)` — resolves trusted keys from a caller-held Majik Key.
 - `verify_versioned_for_account(...)` — resolves trusted keys from a local account; `None` selects the active account.
 - `verify_versioned_for_contact(...)` — resolves trusted public keys from a saved contact.
 - `parse_versioned_signature(value)` / `verify_versioned_signature(...)` — parse or verify a versioned record in structured JSON workflows.
 
-Explicit V2 content methods:
+Explicit V2 content methods remain available:
 
 - `sign_v2(content, options, context)`
 - `verify_v2(content, signature, expected_signer, now)`
@@ -84,12 +92,14 @@ The default V2 profile is Ed25519 + ML-DSA-87. Callers may select other register
 
 ### 4.2 Embedded and detached file operations
 
-Versioned file methods:
+The unsuffixed buffered file-signing methods also default to V2:
 
-- `sign_file_versioned(file, options, context)`
-- `sign_file_detached_versioned(file, options, context)`
-- `verify_file_versioned(file, options, context)`
-- `verify_file_detached_versioned(file, envelope, options, context)`
+- `sign_file(file, options, context)` — embedded V2 signature by default.
+- `sign_file_detached(file, options, context)` — detached V2 evidence by default.
+- Use `VersionedFileSignOptions::V1(...)` or `VersionedDetachedFileSignOptions::V1(...)` for legacy V1 output.
+- The `*_versioned` methods remain equivalent explicit version-dispatch entry points.
+- `verify_file_versioned(file, options, context)` detects embedded V1/V2 records.
+- `verify_file_detached_versioned(file, envelope, options, context)` verifies the explicitly tagged detached input.
 
 Trusted V1/V2 file verification helpers:
 
@@ -109,8 +119,7 @@ Explicit V2 file methods include:
 - `verify_file_v2(...)` and `verify_file_v2_with_context(...)`
 - `verify_file_detached_v2(...)` and `verify_file_detached_v2_with_context(...)`
 
-Versioned options/result models exposed by the crate include `VersionedSignOptions`, `VersionedSignResult`, `VersionedVerifyResult`, `VersionedFileSignOptions`, `VersionedDetachedFileSignOptions`, `VersionedFileSignResult`, `VersionedFileVerifyOptions`, `VersionedFileVerifyResult`, and `VersionedFileEnvelopeInput`. V2-specific file option wrappers allow callers to control whether the encrypted signed-file payload is retained in history.
-
+Versioned options/result models exposed by the crate include `VersionedSignOptions`, `VersionedSignResult`, `VersionedVerifyResult`, `VersionedFileSignOptions`, `VersionedDetachedFileSignOptions`, `VersionedFileSignResult`, `VersionedFileVerifyOptions`, `VersionedFileVerifyResult`, and `VersionedFileEnvelopeInput`. The content result preserves both its parsed record and complete protocol-specific JSON value. V2-specific file option wrappers allow callers to control whether the encrypted signed-file payload is retained in history.
 ### 4.3 Batch, envelope, seal, and chain operations
 
 V2 client operations include:
