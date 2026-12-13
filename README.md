@@ -89,12 +89,13 @@ There are two independent version numbers:
 - **Crate version** (for example, `2.0.0`) versions this Rust library's public API and package.
 - **Signature protocol version** (V1 or V2) identifies the signature record and wire format being processed.
 
-The crate supports both protocol generations. The unsuffixed content and buffered-file signing methods now default to V2:
+The crate supports both protocol generations. The normal unsuffixed content, buffered-file, batch, and SignRoom session signing methods now use V2:
  
 - `sign(..., None, ...)`, `sign_text(..., None, ...)`, and `sign_content(...)` create V2 records using the default Ed25519 + ML-DSA-87 profile.
 - `sign_file(..., None, ...)` and `sign_file_detached(..., None, ...)` create V2 file records/envelopes.
+- `batch_sign_files(...)` and `sign_session_file(...)` use the V2 batch and SignRoom session models.
 - Pass `VersionedSignOptions::V1(...)`, `VersionedFileSignOptions::V1(...)`, or `VersionedDetachedFileSignOptions::V1(...)` for legacy V1 output.
-- The prior V1 content and buffered-file signing methods remain available with explicit `*_v1` names, including `sign_v1`, `sign_text_v1`, `sign_file_v1`, and `sign_file_detached_v1`.
+- The prior V1 content, buffered-file, batch, and SignRoom session signing methods remain available with explicit `*_v1` names, including `sign_v1`, `sign_text_v1`, `sign_file_v1`, `sign_file_detached_v1`, `batch_sign_files_v1`, and `sign_session_file_v1`.
 - `verify_versioned(...)` and `verify_file_versioned(...)` dispatch according to the declared record version. Detached verification takes an explicit V1 or V2 envelope input.
 - The older unsuffixed verification functions such as `verify` and `verify_file` are still V1-specific; use version-dispatched verification for V2 records.
 
@@ -108,7 +109,7 @@ The crate supports both protocol generations. The unsuffixed content and buffere
 | Sign/verify very large files by native path | `streaming` methods | Fixed-size chunks; source file is not converted to a full `Vec<u8>` or Base64 payload. |
 | Sign a file set into an MJKSMAP manifest | `mjks` or V2 streaming batch methods | Buffered and path-backed variants are available. |
 
-Streaming uses a default 1 MiB chunk and supports caller-selected chunks from 64 KiB to 64 MiB. You can set a maximum input size, cancellation flag, and progress callback. Format-aware path streaming covers the implemented PDF, MP4/MOV, PNG/JPEG, MP3, FLAC, WAV, Office/ODF, and Matroska/WebM handlers; unsupported formats or layouts are rejected rather than silently treated as equivalent. See [API_REFERENCE.md](API_REFERENCE.md#6-native-path-streaming) for support notes.
+The current native-path single-file embedded/detached streaming signing APIs still use the V1 format and legacy V1 options; they are not silently upgraded by the buffered V2-default APIs. The V2 client exposes dedicated reader-based content and batch streaming methods. Streaming uses a default 1 MiB chunk and supports caller-selected chunks from 64 KiB to 64 MiB. You can set a maximum input size, cancellation flag, and progress callback. Format-aware path streaming covers the implemented PDF, MP4/MOV, PNG/JPEG, MP3, FLAC, WAV, Office/ODF, and Matroska/WebM handlers; unsupported formats or layouts are rejected rather than silently treated as equivalent. See [API_REFERENCE.md](API_REFERENCE.md#6-native-path-streaming) for support notes.
 
 The IPC `FileInput` boundary has its own limits: 1 GiB for a path-backed file by default, 64 MiB for inline Base64 input/output, and a 1 GiB aggregate limit for client IPC batch/revision inputs. These limits do not mean every direct byte-slice API silently reads a path or allocates the same way.
 
