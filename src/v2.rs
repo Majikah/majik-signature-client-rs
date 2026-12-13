@@ -578,6 +578,101 @@ impl SignatureClient {
         }
     }
 
+    /// Verify a V1 or V2 content signature using a caller-held Majik Key.
+    ///
+    /// V2 trusted keys are restricted to the algorithms declared by the
+    /// record. The caller remains responsible for authenticating the key's
+    /// relationship to the claimed signer identity.
+    pub fn verify_versioned_with_key(
+        &mut self,
+        content: &[u8],
+        signature: &MajikSignatureRecordInput,
+        key: &MajikKey,
+        now: Option<Timestamp>,
+        context: &OpContext,
+    ) -> Result<VersionedVerifyResult> {
+        let expected = match signature {
+            MajikSignatureRecordInput::V1(_) => {
+                ExpectedSignerInput::V1(MajikSignatureV1::expected_signer_from_key(key)?)
+            }
+            MajikSignatureRecordInput::V2(record) => {
+                let algorithms = record.algorithms();
+                required_key_ids(&algorithms)?;
+                ExpectedSignerInput::V2(
+                    SignatureCore::expected_signer_from_key_with_algorithms(key, &algorithms)?,
+                )
+            }
+        };
+        self.verify_versioned(content, signature, Some(&expected), now, context)
+    }
+
+    /// Verify a V1 or V2 content signature using a locally stored account.
+    ///
+    /// When account_id is omitted, the active account is used.
+    pub fn verify_versioned_for_account(
+        &mut self,
+        content: &[u8],
+        signature: &MajikSignatureRecordInput,
+        account_id: Option<&str>,
+        now: Option<Timestamp>,
+        context: &OpContext,
+    ) -> Result<VersionedVerifyResult> {
+        let id = self.resolve_account_id(account_id)?;
+        let expected = {
+            let key = self.keys.key_manager().get(&id).ok_or_else(|| {
+                SignatureClientError::Invalid(format!("Account not found in keystore: {id}"))
+            })?;
+            match signature {
+                MajikSignatureRecordInput::V1(_) => {
+                    ExpectedSignerInput::V1(MajikSignatureV1::expected_signer_from_key(key)?)
+                }
+                MajikSignatureRecordInput::V2(record) => {
+                    let algorithms = record.algorithms();
+                    required_key_ids(&algorithms)?;
+                    ExpectedSignerInput::V2(
+                        SignatureCore::expected_signer_from_key_with_algorithms(
+                            key,
+                            &algorithms,
+                        )?,
+                    )
+                }
+            }
+        };
+        self.verify_versioned(content, signature, Some(&expected), now, context)
+    }
+
+    /// Verify a V1 or V2 content signature using a saved contact.
+    ///
+    /// For V2, only the contact's public keys corresponding to algorithms
+    /// declared by the signature are projected. Legacy V1 uses the fixed
+    /// Ed25519 and ML-DSA contact keys.
+    pub fn verify_versioned_for_contact(
+        &mut self,
+        content: &[u8],
+        signature: &MajikSignatureRecordInput,
+        contact_id: &str,
+        now: Option<Timestamp>,
+        context: &OpContext,
+    ) -> Result<VersionedVerifyResult> {
+        let expected = {
+            let contacts = self.shared.lock_contacts()?;
+            let contact = contacts.get_contact(contact_id).ok_or_else(|| {
+                SignatureClientError::Invalid(format!("Contact not found: {contact_id}"))
+            })?;
+            match signature {
+                MajikSignatureRecordInput::V1(_) => {
+                    ExpectedSignerInput::V1(Self::contact_to_expected_signer(contact)?)
+                }
+                MajikSignatureRecordInput::V2(record) => {
+                    let algorithms = record.algorithms();
+                    required_key_ids(&algorithms)?;
+                    ExpectedSignerInput::V2(contact_expected_signer(contact, Some(&algorithms))?)
+                }
+            }
+        };
+        self.verify_versioned(content, signature, Some(&expected), now, context)
+    }
+
     /// Verify content by the parsed record's declared version. When no trusted
     /// signer is supplied, the verifier uses the record's embedded public keys;
     /// those keys are self-asserted and must not be treated as an identity trust
