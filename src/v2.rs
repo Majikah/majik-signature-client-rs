@@ -31,7 +31,7 @@ use crate::error::{Result, SignatureClientError};
 use crate::events::{SigOnlyEvent, VerifyEventPayload};
 use crate::files::{SignDetachedFileOptions, SignFileOptions};
 use crate::logs::{HistoryStatus, HistoryType, LogEnvelope};
-use crate::signing::{OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget};
+use crate::signing::{ContentSignOptions, OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
 /// keys and are never selected implicitly.
@@ -312,6 +312,8 @@ impl VersionedFileVerifyResult {
 pub struct VersionedSignResult {
     /// Parsed signature record, retaining its actual wire version.
     pub signature: MajikSignatureRecordInput,
+    /// Complete JSON representation of the signature record, preserving its protocol schema.
+    pub signature_json: Value,
     /// Selected wire protocol version (1 or 2).
     pub protocol_version: u8,
     pub signer_id: String,
@@ -326,6 +328,11 @@ pub struct VersionedSignResult {
 }
 
 impl VersionedSignResult {
+    /// Return the complete JSON representation of the original V1 or V2 record.
+    pub fn to_json_value(&self) -> Value {
+        self.signature_json.clone()
+    }
+
     /// Serialize the exact V1 or V2 signature record into its portable Base64 form.
     pub fn serialize(&self) -> Result<String> {
         match &self.signature {
@@ -561,12 +568,118 @@ fn record_v2_file_verification_history(
 }
 
 impl SignatureClient {
-    /// Sign content using the versioned client facade. Omitting options selects
+    /// Sign content using the current signature protocol (V2 by default).
+    ///
+    /// Pass `VersionedSignOptions::V1(...)` only when a legacy V1 record is
+    /// required. The returned result retains its exact protocol version and
+    /// complete version-specific JSON record.
+    pub fn sign(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedSignResult> {
+        self.sign_versioned(content, options, context)
+    }
+
+    /// Sign content and return its portable Base64 serialization.
+    pub fn sign_and_serialize(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<String> {
+        self.sign(content, options, context)?.serialize()
+    }
+
+    /// Sign content and return the complete protocol-specific JSON record.
+    pub fn sign_to_json(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<Value> {
+        Ok(self.sign(content, options, context)?.to_json_value())
+    }
+
+    /// Sign UTF-8 text, defaulting to V2 and adding `text/plain` metadata.
+    pub fn sign_text(
+        &mut self,
+        text: &str,
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedSignResult> {
+        let options = match options.cloned().unwrap_or_default() {
+            VersionedSignOptions::V1(options) => {
+                let mut options = options.unwrap_or_default();
+                if options.content_type.is_none() {
+                    options.content_type = Some("text/plain".to_string());
+                }
+                VersionedSignOptions::V1(Some(options))
+            }
+            VersionedSignOptions::V2(options) => {
+                let mut options = options.unwrap_or_default();
+                if options.content_type.is_none() {
+                    options.content_type = Some("text/plain".to_string());
+                }
+                VersionedSignOptions::V2(Some(options))
+            }
+        };
+        self.sign(text.as_bytes(), Some(&options), context)
+    }
+
+    /// Sign text content with explicit content metadata; defaults to V2.
+    pub fn sign_content(
+        &mut self,
+        content: &[u8],
+        options: &ContentSignOptions,
+        context: &OpContext,
+    ) -> Result<VersionedSignResult> {
+        let versioned = VersionedSignOptions::V2(Some(SignOptionsV2 {
+            content_type: options.content_type.clone(),
+            timestamp: options.timestamp.clone(),
+            valid_until: options.valid_until.clone(),
+            ..Default::default()
+        }));
+        self.sign(content, Some(&versioned), context)
+    }
+
+    /// Sign content and return a detached JSON signature record.
+    pub fn sign_and_detach(
+        &mut self,
+        content: &[u8],
+        options: Option<&VersionedSignOptions>,
+        context: &OpContext,
+    ) -> Result<String> {
+        let result = self.sign(content, options, context)?;
+        Ok(serde_json::to_string(&result.to_json_value())?)
+    }
+
+    /// Sign and embed a file, creating a V2 record unless V1 is explicitly selected.
+    pub fn sign_file(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedFileSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedFileSignResult> {
+        self.sign_file_versioned(file, options, context)
+    }
+
+    /// Create detached file evidence, using V2 unless V1 is explicitly selected.
+    pub fn sign_file_detached(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedDetachedFileSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedDetachedFileSignResult> {
+        self.sign_file_detached_versioned(file, options, context)
+    }
+
+    /// Sign content using the versioned client facade. Omitting options selects Omitting options selects
     /// V2 with the default Ed25519 + ML-DSA-87 hybrid profile. Use
     /// [VersionedSignOptions::V1] only when legacy V1 output is required.
     ///
-    /// The existing V1-specific `sign` method remains available unchanged for
-    /// source compatibility; new integrations should prefer this method.
+    /// The unsuffixed [`SignatureClient::sign`] method delegates to this facade.
     pub fn sign_versioned(
         &mut self,
         content: &[u8],
@@ -575,11 +688,13 @@ impl SignatureClient {
     ) -> Result<VersionedSignResult> {
         match options.cloned().unwrap_or_default() {
             VersionedSignOptions::V1(options) => {
-                let signed = self.sign(content, options.as_ref(), context)?;
+                let signed = self.sign_v1(content, options.as_ref(), context)?;
                 let serialized = signed.signature.to_json();
                 let signature = SignatureCore::from_v1_json(&serialized)?;
+                let signature_json = serde_json::to_value(&serialized)?;
                 Ok(VersionedSignResult {
                     signature: MajikSignatureRecordInput::V1(signature),
+                    signature_json,
                     protocol_version: 1,
                     signer_id: signed.signer_id,
                     content_hash: signed.content_hash,
@@ -592,8 +707,10 @@ impl SignatureClient {
             VersionedSignOptions::V2(options) => {
                 let signed = self.sign_v2(content, options.as_ref(), context)?;
                 let signature = SignatureCore::from_v2_json(signed.signature.clone())?;
+                let signature_json = serde_json::to_value(&signed.signature)?;
                 Ok(VersionedSignResult {
                     signature: MajikSignatureRecordInput::V2(signature),
+                    signature_json,
                     protocol_version: 2,
                     signer_id: signed.signer_id,
                     content_hash: signed.content_hash.hash.clone(),
@@ -760,7 +877,7 @@ impl SignatureClient {
     ) -> Result<VersionedFileSignResult> {
         match options.cloned().unwrap_or_default() {
             VersionedFileSignOptions::V1(options) => self
-                .sign_file(file, &options, context)
+                .sign_file_v1(file, &options, context)
                 .map(VersionedFileSignResult::V1),
             VersionedFileSignOptions::V2(options) => self
                 .sign_file_v2_with_history_payload(
@@ -782,7 +899,7 @@ impl SignatureClient {
     ) -> Result<VersionedDetachedFileSignResult> {
         match options.cloned().unwrap_or_default() {
             VersionedDetachedFileSignOptions::V1(options) => self
-                .sign_file_detached(file, &options, context)
+                .sign_file_detached_v1(file, &options, context)
                 .map(VersionedDetachedFileSignResult::V1),
             VersionedDetachedFileSignOptions::V2(options) => self
                 .sign_file_detached_v2_with_tsa(
