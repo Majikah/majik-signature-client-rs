@@ -409,8 +409,6 @@ fn write_atomic(raw: &str, bytes: &[u8], overwrite: bool) -> Result<()> {
                         "refusing to replace a symlink or directory",
                     ));
                 }
-                #[cfg(windows)]
-                fs::remove_file(&dest)?;
             }
             fs::rename(&tmp, &dest)
         } else {
@@ -550,6 +548,16 @@ mod tests {
         let error = write_atomic(path.to_str().unwrap(), b"replacement", false).unwrap_err();
         assert!(error.to_string().contains("already exists"));
         assert_eq!(fs::read(&path).unwrap(), b"original");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn overwrite_atomically_replaces_an_existing_regular_file() {
+        let dir = workspace();
+        let path = dir.join("result.bin");
+        fs::write(&path, b"original").unwrap();
+        write_atomic(path.to_str().unwrap(), b"replacement", true).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"replacement");
         fs::remove_dir_all(dir).unwrap();
     }
 
