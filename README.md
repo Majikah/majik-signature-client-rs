@@ -30,7 +30,7 @@ The minimum supported Rust version is **1.92**.
 
 ## Quick start
 
-This example creates an ephemeral client, generates a mnemonic, creates and unlocks an account, signs content using the versioned API (V2 by default), and verifies against that local account.
+This example creates an ephemeral client, generates a mnemonic, creates and unlocks an account, signs content through the unsuffixed API (V2 by default), and verifies against that local account.
 
 ```rust
 use std::error::Error;
@@ -61,8 +61,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let context = OpContext::default();
 
-    // Omitting versioned options selects V2 with the default hybrid profile.
-    let signed = client.sign_versioned(b"Hello, Majik!", None, &context)?;
+    // Unsuffixed signing defaults to V2 with the default hybrid profile.
+    let signed = client.sign(b"Hello, Majik!", None, &context)?;
 
     // Resolve trust from the local account instead of using embedded keys.
     let verification = client.verify_versioned_for_account(
@@ -89,15 +89,16 @@ There are two independent version numbers:
 - **Crate version** (for example, `2.0.0`) versions this Rust library's public API and package.
 - **Signature protocol version** (V1 or V2) identifies the signature record and wire format being processed.
 
-The crate supports both protocol generations. The versioned facade defaults to V2:
+The crate supports both protocol generations. The unsuffixed content and buffered-file signing methods now default to V2:
+ 
+- `sign(..., None, ...)`, `sign_text(..., None, ...)`, and `sign_content(...)` create V2 records using the default Ed25519 + ML-DSA-87 profile.
+- `sign_file(..., None, ...)` and `sign_file_detached(..., None, ...)` create V2 file records/envelopes.
+- Pass `VersionedSignOptions::V1(...)`, `VersionedFileSignOptions::V1(...)`, or `VersionedDetachedFileSignOptions::V1(...)` for legacy V1 output.
+- The prior V1 content and buffered-file signing methods remain available with explicit `*_v1` names, including `sign_v1`, `sign_text_v1`, `sign_file_v1`, and `sign_file_detached_v1`.
+- `verify_versioned(...)` and `verify_file_versioned(...)` dispatch according to the declared record version. Detached verification takes an explicit V1 or V2 envelope input.
+- The older unsuffixed verification functions such as `verify` and `verify_file` are still V1-specific; use version-dispatched verification for V2 records.
 
-- `sign_versioned(..., None, ...)` creates a V2 record.
-- `sign_file_versioned(..., None, ...)` and `sign_file_detached_versioned(..., None, ...)` select V2.
-- Pass an explicit `Versioned*Options::V1(...)` value when legacy V1 output is required.
-- `verify_versioned(...)` dispatches according to the record's declared version. Detached versioned verification takes an explicit V1 or V2 envelope input.
-
-The original unsuffixed `sign`, `verify`, `sign_file`, and `sign_file_detached` methods retain their V1-specific types and behavior. They remain available for existing V1 workflows; new integrations should use the versioned facade or explicit `*_v2` methods. See [API_REFERENCE.md](API_REFERENCE.md) for the method map and migration notes.
-
+`sign_versioned` and the `*_versioned` file methods remain available as explicit version-dispatch entry points. See [API_REFERENCE.md](API_REFERENCE.md) for the method map and migration notes.
 ## Choose the right file API
 
 | Need | Use | Memory behavior |
