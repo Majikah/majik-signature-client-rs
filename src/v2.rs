@@ -2542,7 +2542,7 @@ mod tests {
     fn empty_client_batch_returns_without_unlocking_an_account() {
         let mut client = SignatureClient::in_memory();
         let results = client
-            .batch_sign_files_v2(&[], &OpContext::default())
+            .batch_sign_files(&[], &OpContext::default())
             .expect("an empty batch requires no account");
         assert!(results.is_empty());
     }
@@ -3470,7 +3470,7 @@ mod tests {
             save_history: Some(false),
         }];
         let outputs = client
-            .batch_sign_files_v2(&files, &OpContext::default())
+            .batch_sign_files(&files, &OpContext::default())
             .expect("client batch signing should succeed");
         assert_eq!(outputs.len(), 1);
         let signature = outputs[0]
