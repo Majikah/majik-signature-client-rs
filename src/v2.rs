@@ -2063,13 +2063,12 @@ mod tests {
             )
             .expect("V2 TSA token should be issued");
 
-        let options = VersionedDetachedFileSignOptions::V2(Box::new(
-            VersionedDetachedFileSignOptionsV2 {
+        let options =
+            VersionedDetachedFileSignOptions::V2(Box::new(VersionedDetachedFileSignOptionsV2 {
                 options: SignFileV2Options::default(),
                 tsa: Some(tsa_token),
                 trusted_tsa_signer: Some(tsa_signer.clone()),
-            },
-        ));
+            }));
         let signed = client
             .sign_file_detached_versioned(file, Some(&options), &context)
             .expect("versioned V2 detached signing with TSA should succeed");
@@ -2098,12 +2097,10 @@ mod tests {
         let history_entry = history
             .iter()
             .find(|entry| {
-                entry.reference_id == history_reference
-                    && entry.history_type == HistoryType::Sign
+                entry.reference_id == history_reference && entry.history_type == HistoryType::Sign
             })
             .expect("detached TSA signing should be recorded in history");
         assert!(history_entry.operation.detached);
         assert!(history_entry.operation.tsa);
     }
-
 }
