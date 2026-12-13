@@ -1873,7 +1873,6 @@ mod tests {
             assert_eq!(entry.operation.digest_entry.as_ref(), Some(&detached_hash));
             assert_eq!(entry.operation.digest, detached_hash.hash);
         }
-
     }
 
     #[test]
@@ -1926,11 +1925,9 @@ mod tests {
             .expect("detached signing should default to V2");
         assert_eq!(detached_v2.protocol_version(), 2);
         let detached_v2_envelope = match &detached_v2 {
-            VersionedDetachedFileSignResult::V2(result) => {
-                VersionedFileEnvelopeInput::V2(EnvelopeInputV2::Json(Box::new(
-                    result.envelope.clone(),
-                )))
-            }
+            VersionedDetachedFileSignResult::V2(result) => VersionedFileEnvelopeInput::V2(
+                EnvelopeInputV2::Json(Box::new(result.envelope.clone())),
+            ),
             VersionedDetachedFileSignResult::V1(_) => unreachable!("V2 default is asserted above"),
         };
         let verified_detached_v2 = client
