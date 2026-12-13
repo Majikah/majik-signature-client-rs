@@ -20,6 +20,7 @@ use majik_signature::{
     SignAndEmbedResult, SignDetachedResult, SignFileDetachedV2Result, SignFileV2Options,
     SignFileV2Result, SignOptions, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2,
     SignerKeyEntry, VerificationOutput, VerificationResultV2, VerifyFileV2Options,
+    MajikSignerPublicKeys,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -429,6 +430,37 @@ fn contact_expected_signer(
     })
 }
 
+fn v2_file_algorithms_for_signer(
+    file: &[u8],
+    signer_id: &str,
+    mime_type: Option<&str>,
+    force_fallback: bool,
+) -> Result<Option<Vec<String>>> {
+    let is_v1 = MajikSignatureV1::extract_from(file, mime_type)
+        .map(|records| !records.is_empty())
+        .unwrap_or(false);
+    if is_v1 {
+        return Ok(None);
+    }
+
+    let Some((envelope, _, _)) =
+        SignatureCore::extract_envelope(file, mime_type, force_fallback)?
+    else {
+        return Ok(None);
+    };
+    Ok(envelope
+        .signatures
+        .iter()
+        .find(|signature| signature.signer_id == signer_id)
+        .map(|signature| {
+            signature
+                .signatures
+                .iter()
+                .map(|entry| entry.alg.clone())
+                .collect()
+        }))
+}
+
 fn record_v2_sign_history(
     client: &mut SignatureClient,
     signature: &MajikSignatureV2JSON,
@@ -830,6 +862,153 @@ impl SignatureClient {
             output.push(expected);
         }
         Ok(output)
+    }
+
+    /// Verify a versioned embedded file using a caller-held Majik Key.
+    ///
+    /// The key is used as an independent trust source for both V1 and V2
+    /// records. For V2, the key projection is narrowed to the algorithms used
+    /// by this signer in the envelope when that record is present.
+    pub fn verify_file_versioned_with_key(
+        &mut self,
+        file: &[u8],
+        key: &MajikKey,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let signer_id = key.fingerprint().to_string();
+        let mime_type = options.and_then(|value| value.mime_type.as_deref());
+        let force_fallback = options.is_some_and(|value| value.force_fallback);
+        let algorithms =
+            v2_file_algorithms_for_signer(file, &signer_id, mime_type, force_fallback)?;
+        let expected_v2 = Self::expected_signer_v2_from_key(key, algorithms.as_deref())?;
+        let expected_v1 = MajikSignatureV1::public_keys_from_majik_key(key)?;
+        self.verify_file_versioned_with_resolved_signer(
+            file,
+            &signer_id,
+            &expected_v1,
+            expected_v2,
+            options,
+            context,
+        )
+    }
+
+    /// Verify a versioned embedded file against one locally stored account.
+    ///
+    /// When account_id is omitted, the active account is used. The account's
+    /// public keys remain local and are projected to the algorithms carried
+    /// by its V2 record where available.
+    pub fn verify_file_versioned_for_account(
+        &mut self,
+        file: &[u8],
+        account_id: Option<&str>,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let id = self.resolve_account_id(account_id)?;
+        let (signer_id, expected_v1, expected_v2) = {
+            let key = self.keys.key_manager().get(&id).ok_or_else(|| {
+                SignatureClientError::Invalid(format!("Account not found in keystore: {id}"))
+            })?;
+            let signer_id = key.fingerprint().to_string();
+            let mime_type = options.and_then(|value| value.mime_type.as_deref());
+            let force_fallback = options.is_some_and(|value| value.force_fallback);
+            let algorithms =
+                v2_file_algorithms_for_signer(file, &signer_id, mime_type, force_fallback)?;
+            (
+                signer_id,
+                MajikSignatureV1::public_keys_from_majik_key(key)?,
+                Self::expected_signer_v2_from_key(key, algorithms.as_deref())?,
+            )
+        };
+        self.verify_file_versioned_with_resolved_signer(
+            file,
+            &signer_id,
+            &expected_v1,
+            expected_v2,
+            options,
+            context,
+        )
+    }
+
+    /// Verify a versioned embedded file against one saved contact.
+    ///
+    /// For V2, only the signature algorithms used by this contact's record
+    /// are projected from the contact card. The V1 compatibility key pair is
+    /// retained for legacy records. Authenticate the contact out of band
+    /// before relying on this verification result.
+    pub fn verify_file_versioned_for_contact(
+        &mut self,
+        file: &[u8],
+        contact_id: &str,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let mime_type = options.and_then(|value| value.mime_type.as_deref());
+        let force_fallback = options.is_some_and(|value| value.force_fallback);
+        let (signer_id, expected_v1, expected_v2) = {
+            let contacts = self.shared.lock_contacts()?;
+            let contact = contacts.get_contact(contact_id).ok_or_else(|| {
+                SignatureClientError::Invalid(format!("Contact not found: {contact_id}"))
+            })?;
+            let signer_id = contact.fingerprint().to_string();
+            let algorithms =
+                v2_file_algorithms_for_signer(file, &signer_id, mime_type, force_fallback)?;
+            (
+                signer_id,
+                Self::contact_to_public_keys(contact)?,
+                contact_expected_signer(contact, algorithms.as_deref())?,
+            )
+        };
+        self.verify_file_versioned_with_resolved_signer(
+            file,
+            &signer_id,
+            &expected_v1,
+            expected_v2,
+            options,
+            context,
+        )
+    }
+
+    fn verify_file_versioned_with_resolved_signer(
+        &mut self,
+        file: &[u8],
+        signer_id: &str,
+        expected_v1: &MajikSignerPublicKeys,
+        expected_v2: ExpectedSignerV2,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let mime_type = options.and_then(|value| value.mime_type.as_deref());
+        let is_v1 = MajikSignatureV1::extract_from(file, mime_type)
+            .map(|records| !records.is_empty())
+            .unwrap_or(false);
+
+        if is_v1 {
+            let target = VerifyTarget {
+                public_keys: Some(expected_v1),
+                expected_signer_id: Some(signer_id),
+                mime_type,
+                now: options.and_then(|value| value.now),
+                ..Default::default()
+            };
+            return self
+                .verify_file(file, &target, context.source)
+                .map(VersionedFileVerifyResult::V1);
+        }
+
+        let mut verify_options = options.cloned().unwrap_or_default();
+        let signers = verify_options.expected_signers.get_or_insert_with(Vec::new);
+        if let Some(existing) = signers
+            .iter_mut()
+            .find(|entry| entry.signer_id == expected_v2.signer_id)
+        {
+            *existing = expected_v2;
+        } else {
+            signers.push(expected_v2);
+        }
+        let verified = self.verify_file_v2_with_context(file, Some(&verify_options), context)?;
+        Ok(VersionedFileVerifyResult::V2(Box::new(verified)))
     }
 
     /// Sign content with the current V2 protocol. The caller may select a
