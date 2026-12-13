@@ -2821,6 +2821,24 @@ mod tests {
             .expect("V2 contact content verification should succeed");
         assert_eq!(content_contact_result.protocol_version(), 2);
         assert!(content_contact_result.is_valid());
+        {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("test account should be active");
+            let mut external_verifier = SignatureClient::in_memory();
+            let key_result = external_verifier
+                .verify_versioned_with_key(
+                    content,
+                    &signed_content_v2.signature,
+                    key,
+                    None,
+                    &context,
+                )
+                .expect("V2 caller-key content verification should succeed");
+            assert_eq!(key_result.protocol_version(), 2);
+            assert!(key_result.is_valid());
+        }
 
         let signed_content_v1 = client
             .sign_versioned(content, Some(&VersionedSignOptions::V1(None)), &context)
@@ -2887,6 +2905,61 @@ mod tests {
             .expect("V2 detached contact verification should succeed");
         assert_eq!(detached_contact.protocol_version(), 2);
         assert!(detached_contact.is_valid());
+        {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("test account should be active");
+            let mut external_verifier = SignatureClient::in_memory();
+            let key_result = external_verifier
+                .verify_file_detached_versioned_with_key(
+                    detached_v2.blob(),
+                    &detached_envelope,
+                    key,
+                    None,
+                    &context,
+                )
+                .expect("V2 detached caller-key verification should succeed");
+            assert_eq!(key_result.protocol_version(), 2);
+            assert!(key_result.is_valid());
+        }
+
+        let detached_v1_options = VersionedDetachedFileSignOptions::V1(Box::new(
+            SignDetachedFileOptions::default(),
+        ));
+        let detached_v1 = client
+            .sign_file_detached_versioned(file, Some(&detached_v1_options), &context)
+            .expect("explicit V1 detached signing should succeed");
+        let detached_v1_envelope = match &detached_v1 {
+            VersionedDetachedFileSignResult::V1(result) => {
+                VersionedFileEnvelopeInput::V1(EnvelopeInput::Envelope(result.envelope.clone()))
+            }
+            VersionedDetachedFileSignResult::V2(_) => {
+                unreachable!("explicit V1 detached options must select V1")
+            }
+        };
+        let detached_v1_account = client
+            .verify_file_detached_versioned_for_account(
+                detached_v1.blob(),
+                &detached_v1_envelope,
+                None,
+                None,
+                &context,
+            )
+            .expect("V1 detached account verification should succeed");
+        assert_eq!(detached_v1_account.protocol_version(), 1);
+        assert!(detached_v1_account.is_valid());
+        let detached_v1_contact = client
+            .verify_file_detached_versioned_for_contact(
+                detached_v1.blob(),
+                &detached_v1_envelope,
+                "local-v2-contact",
+                None,
+                &context,
+            )
+            .expect("V1 detached contact verification should succeed");
+        assert_eq!(detached_v1_contact.protocol_version(), 1);
+        assert!(detached_v1_contact.is_valid());
 
         let v1_options = VersionedFileSignOptions::V1(SignFileOptions {
             mime_type: Some("text/plain".into()),
