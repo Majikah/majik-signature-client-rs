@@ -1509,23 +1509,24 @@ impl SignatureClient {
         for (entry, outcome) in files.iter().zip(outcomes) {
             match outcome {
                 Ok((signed, serialized)) => {
-                    if entry.save_history != Some(false) {
-                        let signature = signed.signature.to_json();
-                        let history_envelope =
-                            signing_ctx.identity.as_ref().map(|identity| LogEnvelope {
-                                data: signed.blob.clone(),
-                                identity: identity.clone(),
-                            });
-                        record_v2_sign_history(
-                            self,
-                            &signature,
-                            &fingerprint,
-                            ctx,
-                            signed.envelope.signatures.len(),
-                            false,
-                            history_envelope,
-                        )?;
-                    }
+                    let signature = signed.signature.to_json();
+                    let history_envelope = if entry.save_history == Some(false) {
+                        None
+                    } else {
+                        signing_ctx.identity.as_ref().map(|identity| LogEnvelope {
+                            data: signed.blob.clone(),
+                            identity: identity.clone(),
+                        })
+                    };
+                    record_v2_sign_history(
+                        self,
+                        &signature,
+                        &fingerprint,
+                        ctx,
+                        signed.envelope.signatures.len(),
+                        false,
+                        history_envelope,
+                    )?;
                     results.push(BatchSignFileOutputV2 {
                         blob: Some(signed.blob),
                         signature: Some(signed.signature),
@@ -2382,5 +2383,51 @@ mod tests {
             .expect("detached TSA signing should be recorded in history");
         assert!(history_entry.operation.detached);
         assert!(history_entry.operation.tsa);
+    }
+    #[test]
+    fn client_batch_file_history_retains_metadata_when_payload_is_suppressed() {
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("Batch history metadata"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+
+        let files = [BatchSignFileInputV2 {
+            file: b"Client batch history metadata test".to_vec(),
+            options: SignFileV2Options::default(),
+            save_history: Some(false),
+        }];
+        let outputs = client
+            .batch_sign_files_v2(&files, &OpContext::default())
+            .expect("client batch signing should succeed");
+        assert_eq!(outputs.len(), 1);
+        let signature = outputs[0]
+            .signature
+            .as_ref()
+            .expect("successful batch item should return a signature");
+        let hash = signature.to_json().content_hash;
+        let reference = format!("{}:{}", hash.alg, hash.hash);
+        let history = client.list_history_for_active_account();
+        let entry = history
+            .iter()
+            .rev()
+            .find(|entry| {
+                entry.reference_id == reference && entry.history_type == HistoryType::Sign
+            })
+            .expect("batch sign audit metadata should be retained");
+        assert!(entry.data.is_none());
+        assert!(entry.file_json.is_none());
+        assert_eq!(entry.operation.digest_entry.as_ref(), Some(&hash));
     }
 }
