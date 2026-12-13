@@ -289,7 +289,7 @@ fn reads_rows_written_in_the_ts_adapter_shape_and_prunes_orphans() {
     {
         let g = conn.lock().unwrap();
         // Exactly the columns the TS SQLiteContactAdapter writes; JSON as JSON.stringify(toJSON()).
-        let contact_json = r#"{"id":"c1","fingerprint":"fp1","meta":{"label":"Alice","notes":"","blocked":false,"createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z"},"publicKeyBase64":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","mlKey":"mlkey","edPublicKeyBase64":"","mlDsaPublicKeyBase64":""}"#;
+        let contact_json = r#"{"id":"c1","fingerprint":"fp1","meta":{"label":"Alice","notes":"","blocked":false,"createdAt":"2026-01-01T00:00:00.000Z","updatedAt":"2026-01-01T00:00:00.000Z"},"publicKeyBase64":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","mlKey":"bWxrZXk=","edPublicKeyBase64":"","mlDsaPublicKeyBase64":""}"#;
         g.execute(
             "INSERT OR REPLACE INTO majik_contacts (id, json, fingerprint, label, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6)",
             rusqlite::params!["c1", contact_json, "fp1", "Alice", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z"],
