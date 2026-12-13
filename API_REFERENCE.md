@@ -145,13 +145,19 @@ The client does not issue SignRoom authorization challenges or consume one-time 
 
 ## 5. V1 compatibility APIs
 
-The original unsuffixed content and file methods retain V1-specific types and behavior. They are useful when maintaining an existing V1 integration:
+The V1-specific signing implementations remain available under explicit `*_v1` names:
 
-- Content: `sign`, `sign_and_serialize`, `sign_to_json`, `sign_text`, `sign_and_detach`, `sign_content`, `verify`, `verify_with_account`, `verify_with_contact`, `verify_content`, `verify_text`, `verify_detached`, `verify_batch`, `deserialize_signature`, `get_signature_metadata`.
-- Files: `sign_file`, `sign_file_detached`, `sign_session_file`, `batch_sign_files`, `verify_file`, `verify_file_detached`, `verify_file_all_signatures`, `verify_file_detached_all_signatures`, `verify_file_chain`, `verify_file_detached_chain`, `verify_file_revisions`, `verify_file_revisions_detached`, `extract_signature`, `strip_signature`, `is_file_signed`, `get_allowlist`, `can_sign`, `is_multi_sig`, `get_signatories`, `get_signed_signatories`, `get_pending_signatories`, `get_all_signatories`, `get_issuer`, `get_envelope_info`, `seal`, `verify_seal`, `get_seal_info`, `is_sealed`, `resign_file`, and `get_file_signature_info`.
+- Content: `sign_v1`, `sign_and_serialize_v1`, `sign_to_json_v1`, `sign_text_v1`, `sign_and_detach_v1`, and `sign_content_v1`.
+- Buffered files: `sign_file_v1`, `sign_file_detached_v1`, and `resign_file_v1`.
 
-These methods use V1 record/envelope models such as `MajikSignature`, `MajikSignatureJSON`, `SignFileOptions`, and `SignDetachedFileOptions`. Do not pass a V2 JSON record into a V1-only method; use the versioned or V2 API instead.
+These methods use V1 record/envelope models such as `MajikSignature`, `MajikSignatureJSON`, `SignFileOptions`, and `SignDetachedFileOptions`. They are the migration path for applications that need to continue creating legacy fixed-field V1 signatures.
 
+The older unsuffixed verification methods remain V1-specific because they accept V1-only models:
+
+- Content: `verify`, `verify_with_account`, `verify_with_contact`, `verify_content`, `verify_text`, `verify_detached`, `verify_batch`, `deserialize_signature`, and `get_signature_metadata`.
+- Files: `verify_file`, `verify_file_detached`, `verify_file_all_signatures`, `verify_file_detached_all_signatures`, `verify_file_chain`, `verify_file_detached_chain`, `verify_file_revisions`, `verify_file_revisions_detached`, `extract_signature`, `strip_signature`, `is_file_signed`, `get_allowlist`, `can_sign`, `is_multi_sig`, `get_signatories`, `get_signed_signatories`, `get_pending_signatories`, `get_all_signatories`, `get_issuer`, `get_envelope_info`, `seal`, `verify_seal`, `get_seal_info`, `is_sealed`, and `get_file_signature_info`.
+
+Other legacy file workflows such as `sign_session_file`, `batch_sign_files`, and the V1 TSA methods remain explicitly V1-specific. Use the version-dispatched verification methods for V2 records. Do not pass a V2 JSON record into a V1-only verification method.
 ## 6. Native-path streaming
 
 The `streaming` module is for native files that should not be loaded into a large in-memory byte vector.
