@@ -1189,7 +1189,10 @@ mod tests {
                 entry.operation.digest_algorithm.as_deref(),
                 Some(signed.content_hash.alg.as_str())
             );
-            assert_eq!(entry.operation.digest_entry.as_ref(), Some(&signed.content_hash));
+            assert_eq!(
+                entry.operation.digest_entry.as_ref(),
+                Some(&signed.content_hash)
+            );
             assert_eq!(entry.operation.digest, signed.content_hash.hash);
         }
     }
