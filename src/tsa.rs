@@ -70,7 +70,7 @@ impl SignatureClient {
         self.pending_tsa.retain(|(t, _)| t != token);
     }
 
-    pub fn begin_sign_file_with_tsa(
+    pub fn begin_sign_file_with_tsa_v1(
         &mut self,
         file: &[u8],
         options: &SignFileOptions,
@@ -86,7 +86,7 @@ impl SignatureClient {
         Ok((token, request))
     }
 
-    pub fn complete_sign_file_with_tsa(
+    pub fn complete_sign_file_with_tsa_v1(
         &mut self,
         token: &str,
         timestamp: MajikTimestamp,
@@ -107,7 +107,7 @@ impl SignatureClient {
         }
     }
 
-    pub fn begin_sign_file_detached_with_tsa(
+    pub fn begin_sign_file_detached_with_tsa_v1(
         &mut self,
         file: &[u8],
         options: &SignDetachedFileOptions,
@@ -125,7 +125,7 @@ impl SignatureClient {
 
     /// The envelope was built before the timestamp existed, so it is refreshed with the
     /// timestamp-bearing signature (an upsert by signer id, not a duplicate entry).
-    pub fn complete_sign_file_detached_with_tsa(
+    pub fn complete_sign_file_detached_with_tsa_v1(
         &mut self,
         token: &str,
         timestamp: MajikTimestamp,
