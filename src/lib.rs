@@ -12,8 +12,8 @@
 //! ## Protocol versions
 //!
 //! The crate release version and the on-wire signature protocol version are
-//! independent. This package supports V1 and V2 records. Unsuffixed content
-//! and buffered-file signing methods are version-dispatched and default to V2.
+//! independent. This package supports V1 and V2 records. Unsuffixed content, buffered-file, batch and SignRoom session signing methods
+//! are version-dispatched or V2-native and default to V2.
 //! Legacy V1 signing remains available through explicitly suffixed `*_v1`
 //! methods and explicit V1 variants of the versioned options. Verification
 //! dispatches through `verify_versioned` and `verify_file_versioned`; the
