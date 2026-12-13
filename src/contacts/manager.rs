@@ -25,9 +25,34 @@ pub struct HydrateReport {
     pub contacts_skipped: Vec<SkippedContact>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ContactDirectoryData {
     pub contacts: Vec<SerializedMajikContact>,
+}
+
+impl<'de> Deserialize<'de> for ContactDirectoryData {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct RawContactDirectoryData {
+            contacts: Vec<serde_json::Value>,
+        }
+
+        let raw = RawContactDirectoryData::deserialize(deserializer)?;
+        let contacts = raw
+            .contacts
+            .into_iter()
+            .map(|value| {
+                let contact = MajikContact::from_json(value)
+                    .map_err(serde::de::Error::custom)?;
+                contact.to_json().map_err(serde::de::Error::custom)
+            })
+            .collect::<std::result::Result<Vec<_>, D::Error>>()?;
+
+        Ok(Self { contacts })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
