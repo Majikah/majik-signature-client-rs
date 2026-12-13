@@ -6,8 +6,7 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use majik_contact::{
-    MajikContact, SerializedMajikContactGroup,
-    SerializedMajikContactV2 as SerializedMajikContact,
+    MajikContact, SerializedMajikContactGroup, SerializedMajikContactV2 as SerializedMajikContact,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 
