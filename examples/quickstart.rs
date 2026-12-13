@@ -20,9 +20,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         MnemonicLanguage::En,
     )?;
 
-    client
-        .keys_mut()
-        .unlock_account(&account.id, passphrase)?;
+    client.keys_mut().unlock_account(&account.id, passphrase)?;
 
     let context = OpContext::default();
     let content = b"Hello, Majik!";
@@ -31,13 +29,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let signed = client.sign_versioned(content, None, &context)?;
 
     // Resolve trust from the local account rather than trusting embedded keys.
-    let verification = client.verify_versioned_for_account(
-        content,
-        &signed.signature,
-        None,
-        None,
-        &context,
-    )?;
+    let verification =
+        client.verify_versioned_for_account(content, &signed.signature, None, None, &context)?;
 
     assert!(verification.is_valid());
     Ok(())
