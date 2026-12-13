@@ -2434,12 +2434,6 @@ mod tests {
                 MnemonicLanguage::En,
             )
             .expect("test account should be created");
-        let key = client
-            .keys()
-            .get_active_account_key()
-            .expect("test account should be active")
-            .clone();
-
         let file = b"V2 local signer verification";
         let signed_v2 = client
             .sign_file_versioned(file, None, &context)
@@ -2451,35 +2445,48 @@ mod tests {
         assert_eq!(account_result.protocol_version(), 2);
         assert!(account_result.is_valid());
 
-        let key_result = client
-            .verify_file_versioned_with_key(signed_v2.blob(), &key, None, &context)
-            .expect("V2 caller-key verification should succeed");
-        assert_eq!(key_result.protocol_version(), 2);
-        assert!(key_result.is_valid());
+        {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("test account should be active");
+            let mut external_verifier = SignatureClient::in_memory();
+            let key_result = external_verifier
+                .verify_file_versioned_with_key(signed_v2.blob(), key, None, &context)
+                .expect("V2 caller-key verification should succeed");
+            assert_eq!(key_result.protocol_version(), 2);
+            assert!(key_result.is_valid());
+        }
 
-        let contact = MajikContact::new(MajikContactData {
-            id: "local-v2-contact".into(),
-            public_key: X25519RawKey::new(
-                key.get_public_key(KeyId::X25519)
-                    .expect("X25519 public key should exist"),
-            ),
-            fingerprint: key.fingerprint().to_string(),
-            ml_key: STANDARD.encode(
-                key.get_public_key(KeyId::MlKem768)
-                    .expect("ML-KEM public key should exist"),
-            ),
-            meta: None,
-            majikah_registered: None,
-            ed_public_key_base64: Some(STANDARD.encode(
-                key.get_public_key(KeyId::Ed25519)
-                    .expect("Ed25519 public key should exist"),
-            )),
-            ml_dsa_public_key_base64: Some(STANDARD.encode(
-                key.get_public_key(KeyId::MlDsa87)
-                    .expect("ML-DSA public key should exist"),
-            )),
-        })
-        .expect("test contact should be valid");
+        let contact = {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("test account should be active");
+            MajikContact::new(MajikContactData {
+                id: "local-v2-contact".into(),
+                public_key: X25519RawKey::new(
+                    key.get_public_key(KeyId::X25519)
+                        .expect("X25519 public key should exist"),
+                ),
+                fingerprint: key.fingerprint().to_string(),
+                ml_key: STANDARD.encode(
+                    key.get_public_key(KeyId::MlKem768)
+                        .expect("ML-KEM public key should exist"),
+                ),
+                meta: None,
+                majikah_registered: None,
+                ed_public_key_base64: Some(STANDARD.encode(
+                    key.get_public_key(KeyId::Ed25519)
+                        .expect("Ed25519 public key should exist"),
+                )),
+                ml_dsa_public_key_base64: Some(STANDARD.encode(
+                    key.get_public_key(KeyId::MlDsa87)
+                        .expect("ML-DSA public key should exist"),
+                )),
+            })
+            .expect("test contact should be valid")
+        };
         client
             .add_contact(contact)
             .expect("test contact should be stored");
