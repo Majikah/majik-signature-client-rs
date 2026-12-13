@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use majik_contact::{
-    normalize_majik_contact_card, ContactPublicKeyEntry, MajikContact, MajikContactCardV2,
+    normalize_majik_contact_card_slice, ContactPublicKeyEntry, MajikContact, MajikContactCardV2,
     MajikContactDataV2, MajikContactMeta,
 };
 
@@ -62,8 +62,7 @@ pub fn contact_from_card(card: MajikContactCardV2) -> Result<MajikContact> {
 }
 
 pub fn contact_from_card_json(json: &str) -> Result<MajikContact> {
-    let value: serde_json::Value = serde_json::from_str(json)?;
-    let card = normalize_majik_contact_card(value)?;
+    let card = normalize_majik_contact_card_slice(json.as_bytes())?;
     contact_from_card(card)
 }
 
