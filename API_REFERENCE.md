@@ -174,7 +174,7 @@ The `streaming` module is for native files that should not be loaded into a larg
 
 ### Methods
 
-The current native-path single-file signing methods below still use the V1 envelope and V1 option types. They are specialized V1 compatibility APIs; the V2-default behavior of buffered `sign_file`/`sign_file_detached` does not imply that these native-path methods emit V2. The core has V2 reader-based signing and V2 streaming batch operations, but this client does not yet provide a V2 format-aware native-path single-file embed/detach equivalent.
+The current native-path single-file signing methods below still use the V1 envelope and V1 option types. They are specialized V1 compatibility APIs; the V2-default behavior of buffered `sign_file`/`sign_file_detached` does not imply that these native-path methods emit V2. The `sign_batch_detached_paths_stream` method also produces the legacy V1 batch format; use `sign_batch_detached_v2_stream` for V2 batch output. The core has V2 reader-based signing and V2 streaming batch operations, but this client does not yet provide a V2 format-aware native-path single-file embed/detach equivalent.
 
 - `sign_file_detached_stream`
 - `sign_file_detached_stream_with_prior`
