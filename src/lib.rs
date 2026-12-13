@@ -85,6 +85,7 @@ pub use streaming::{
 /// V2 signer references and signing results.
 pub use v2::{
     BatchSignFileInputV2, BatchSignFileOutputV2, SealV2Result, SignV2Result, SignerRefV2,
+    VersionedSignOptions, VersionedSignResult, VersionedVerifyResult,
 };
 
 /// Contact manager compatibility namespace.
