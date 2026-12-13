@@ -6,9 +6,8 @@
 //! error (`fileNotFound`, `fileNotAFile`, `fileUnreadable`, `fileEmpty`, `fileTooLarge`,
 //! `fileInvalid`) instead of an opaque I/O message.
 
-use std::fs;
+use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
-use std::fs::OpenOptions;
 use std::path::{Path, PathBuf};
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -35,7 +34,7 @@ fn validate_text_field(value: &str, max_bytes: usize, label: &str) -> Result<()>
                 '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'
             )
     });
-    if value.is_empty() || value.len() > max_bytes || has_spoofing_control {
+    if value.trim().is_empty() || value.len() > max_bytes || has_spoofing_control {
         return Err(err(
             "fileInvalid",
             format!("Invalid {label}: it is empty, too long, or contains control characters."),
@@ -47,9 +46,6 @@ fn validate_text_field(value: &str, max_bytes: usize, label: &str) -> Result<()>
 fn validate_metadata(name: Option<&str>, mime_type: Option<&str>) -> Result<()> {
     if let Some(name) = name {
         validate_text_field(name, MAX_FILE_NAME_BYTES, "file name")?;
-        if name.contains('/') || name.contains('\\') {
-            return Err(err("fileInvalid", "A file name must not contain path separators."));
-        }
     }
     if let Some(mime_type) = mime_type {
         validate_text_field(mime_type, MAX_MIME_TYPE_BYTES, "MIME type")?;
@@ -425,6 +421,7 @@ fn write_atomic(raw: &str, bytes: &[u8], overwrite: bool) -> Result<()> {
 
 /// `<dir>/<name>`, validating that `dir` is an existing folder (for batch outputs).
 pub fn join_output_dir(dir: &str, name: &str) -> Result<String> {
+    validate_text_field(dir, MAX_PATH_BYTES, "output directory")?;
     validate_text_field(name, MAX_FILE_NAME_BYTES, "output file name")?;
     let trimmed = dir.trim();
     if trimmed.is_empty() || !Path::new(trimmed).is_dir() {
