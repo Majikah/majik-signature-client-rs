@@ -8,7 +8,7 @@
 - Restrict V2 algorithm selection to registered signature algorithms; KEM/key-agreement identifiers cannot be used as signing algorithms.
 - Preserve algorithm-tagged V2 digests in history records and V2 sign/verify event payloads, with regression coverage for legacy wire compatibility.
 - Align Office streaming ZIP canonicalization with the core handler by rejecting duplicate entry names.
-- Add V2-default versioned content and file facades with explicit V1 overrides; embedded file verification detects its record version, while detached verification requires a versioned envelope input.
+- Add V2-default versioned content and file facades with explicit V1 overrides; embedded file verification detects its record version, while detached verification requires a versioned envelope input. Detached V2 file signing can attach a supplied TSA token and rebuild the `.mjksig` envelope.
 - Normalize legacy V1 contacts during SQLite hydration and backup deserialization; strictly parse imported contact-card JSON and reject duplicate object keys.
 - Keep file-level unsuffixed APIs and the remaining application workflows under the explicit V1 compatibility surface pending a separately reviewed versioned facade.
 ## 1.6.0 - 2026-11-28
