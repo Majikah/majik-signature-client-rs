@@ -58,10 +58,12 @@ fn check_batch_file_count(count: usize) -> Result<()> {
     Ok(())
 }
 
+type LoadedRevisionInputs = (Vec<u8>, Vec<Vec<u8>>, Option<String>, u64);
+
 fn load_revision_bytes(
     final_file: &FileInput,
     revisions: &[FileInput],
-) -> Result<(Vec<u8>, Vec<Vec<u8>>, Option<String>, u64)> {
+) -> Result<LoadedRevisionInputs> {
     check_batch_file_count(revisions.len().saturating_add(1))?;
     let final_loaded = final_file.load()?;
     let final_mime_type = final_loaded.mime_type;

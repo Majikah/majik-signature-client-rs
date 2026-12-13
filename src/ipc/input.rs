@@ -60,7 +60,7 @@ fn validate_metadata(name: Option<&str>, mime_type: Option<&str>) -> Result<()> 
 }
 
 fn max_base64_encoded_len(max_bytes: u64) -> usize {
-    let encoded = ((max_bytes as u128 + 2) / 3) * 4;
+    let encoded = (max_bytes as u128).div_ceil(3) * 4;
     encoded.min(usize::MAX as u128) as usize
 }
 

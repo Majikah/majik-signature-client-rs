@@ -17,7 +17,7 @@ use super::error::{ContactManagerError, Result};
 pub const MAX_DECOMPRESSED_BYTES: u64 = 1024 * 1024;
 /// Maximum compressed contact-card bytes accepted before Base64 decoding.
 pub const MAX_COMPRESSED_BYTES: usize = 2 * 1024 * 1024;
-const MAX_COMPRESSED_BASE64_CHARS: usize = ((MAX_COMPRESSED_BYTES + 2) / 3) * 4;
+const MAX_COMPRESSED_BASE64_CHARS: usize = MAX_COMPRESSED_BYTES.div_ceil(3) * 4;
 
 fn merr(msg: impl Into<String>) -> ContactManagerError {
     ContactManagerError::Manager(msg.into())
