@@ -2835,6 +2835,42 @@ mod tests {
         assert_eq!(contact_result.protocol_version(), 2);
         assert!(contact_result.is_valid());
 
+        let detached_v2 = client
+            .sign_file_detached_versioned(file, None, &context)
+            .expect("V2 detached file signing should succeed");
+        let detached_envelope = match &detached_v2 {
+            VersionedDetachedFileSignResult::V2(result) => {
+                VersionedFileEnvelopeInput::V2(EnvelopeInputV2::Json(Box::new(
+                    result.envelope.clone(),
+                )))
+            }
+            VersionedDetachedFileSignResult::V1(_) => {
+                unreachable!("default detached signing should select V2")
+            }
+        };
+        let detached_account = client
+            .verify_file_detached_versioned_for_account(
+                detached_v2.blob(),
+                &detached_envelope,
+                None,
+                None,
+                &context,
+            )
+            .expect("V2 detached account verification should succeed");
+        assert_eq!(detached_account.protocol_version(), 2);
+        assert!(detached_account.is_valid());
+        let detached_contact = client
+            .verify_file_detached_versioned_for_contact(
+                detached_v2.blob(),
+                &detached_envelope,
+                "local-v2-contact",
+                None,
+                &context,
+            )
+            .expect("V2 detached contact verification should succeed");
+        assert_eq!(detached_contact.protocol_version(), 2);
+        assert!(detached_contact.is_valid());
+
         let v1_options = VersionedFileSignOptions::V1(SignFileOptions {
             mime_type: Some("text/plain".into()),
             ..Default::default()
