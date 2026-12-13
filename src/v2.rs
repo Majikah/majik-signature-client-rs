@@ -270,14 +270,70 @@ impl SignatureClient {
     }
 
     /// Verify a V2 record with an independently trusted, algorithm-tagged signer.
+    /// Records history and emits the version-neutral verify event.
     pub fn verify_v2(
-        &self,
+        &mut self,
         content: &[u8],
         signature: &MajikSignatureRecordV2,
         expected_signer: &ExpectedSignerV2,
         now: Option<Timestamp>,
     ) -> Result<VerificationResultV2> {
-        Ok(signature.verify(content, expected_signer, now)?)
+        self.verify_v2_with_context(
+            content,
+            signature,
+            expected_signer,
+            now,
+            &OpContext::default(),
+        )
+    }
+
+    /// Verify V2 content and select the history source/account context explicitly.
+    pub fn verify_v2_with_context(
+        &mut self,
+        content: &[u8],
+        signature: &MajikSignatureRecordV2,
+        expected_signer: &ExpectedSignerV2,
+        now: Option<Timestamp>,
+        ctx: &OpContext,
+    ) -> Result<VerificationResultV2> {
+        let verified = signature.verify(content, expected_signer, now);
+        let result = self.report("verifyV2", verified)?;
+        let record = signature.to_json();
+        let hash = result
+            .content_hash
+            .as_ref()
+            .unwrap_or(&record.content_hash)
+            .clone();
+        let reference = format!("{}:{}", hash.alg, hash.hash);
+        let mut note = OpNote::new(&reference, HistoryType::Verify, ctx.source);
+        note.status = if result.valid {
+            HistoryStatus::Success
+        } else {
+            HistoryStatus::Failed
+        };
+        note.valid = Some(result.valid);
+        note.signer_count = Some(1);
+        note.tsa = record.tsa.is_some();
+        note.digest_algorithm = Some(hash.alg.clone());
+        note.digest_entry = Some(hash.clone());
+        let fingerprint = self.active_fingerprint();
+        self.note_history(fingerprint.as_deref(), note, &hash.hash, None);
+
+        let event = serde_json::json!({
+            "valid": result.valid,
+            "signerId": result.signer_id.as_deref().unwrap_or(&record.signer_id),
+            "contentHash": hash.hash,
+            "contentHashAlgorithm": hash.alg,
+            "contentHashEntry": hash,
+            "algorithms": result.algorithms,
+            "timestamp": result.timestamp,
+            "contentType": result.content_type,
+            "reason": result.reason,
+            "keySource": "caller",
+            "protocolVersion": 2,
+        });
+        self.emit(SigOnlyEvent::Verify(VerifyEventPayload::V2(event)));
+        Ok(result)
     }
 
     /// Parse a JSON record by its declared version. Malformed V2 records are
