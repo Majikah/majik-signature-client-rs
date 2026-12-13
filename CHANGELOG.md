@@ -8,7 +8,9 @@
 - Add `CONTRIBUTING.md` with local setup, MSRV, CI commands, examples, fuzzing, API conventions, and a release checklist.
 - Add a compile-checked `examples/quickstart.rs` showing account creation, unlock, V2-default versioned signing, and trusted local-account verification.
 - Carry forward the client-boundary input, decompression, filesystem-output, regression-test, and cargo-fuzz hardening from the security hardening change.
-- Clarify that crate release version and on-wire signature protocol version are independent. Both V1 and V2 records remain supported; versioned APIs default to V2 while the original unsuffixed APIs remain V1-specific compatibility methods.
+- Make unsuffixed content and buffered-file signing methods version-dispatched and V2-default (Ed25519 + ML-DSA-87). Preserve legacy V1 signing through explicit `*_v1` methods and `Versioned*Options::V1` overrides; keep version-dispatched verification for both record versions.
+- Keep the existing IPC signing DTO commands on explicit V1 methods until a separately versioned V2 DTO surface is introduced.
+- Clarify that crate release version and on-wire signature protocol version are independent. Both V1 and V2 records remain supported.
 
 ## 1.6.0 - 2026-11-28
 
