@@ -1,5 +1,5 @@
-//! `.mjksmap` batch operations (one detached envelope per file, keyed by path) and signing-order
-//! verification.
+//! V1-compatible buffered `.mjksmap` batch operations (one detached envelope per file, keyed by
+//! path) and signing-order verification. V2 batch signing is exposed through `crate::v2`.
 
 use jiff::Timestamp;
 use majik_signature::protocol::v1::signature::MajikSignature;
