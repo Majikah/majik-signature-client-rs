@@ -9,8 +9,8 @@ use majik_signature_client::contacts::majik_contact::{
     SYSTEM_GROUP_ID_BLOCKED, SYSTEM_GROUP_ID_FAVORITES,
 };
 use majik_signature_client::contacts::{
-    init_schema, ContactManager, ContactManagerError, MemoryContactRepo, MemoryGroupRepo,
-    SharedConnection,
+    init_schema, ContactManager, ContactManagerError, ContactManagerJson, MemoryContactRepo,
+    MemoryGroupRepo, SharedConnection,
 };
 use rusqlite::Connection;
 
@@ -458,4 +458,36 @@ fn group_instances_can_be_added_and_errors_serialise() {
         serde_json::to_string(&e).unwrap(),
         r#"{"kind":"groups","message":"Group \"missing\" not found"}"#
     );
+}
+
+
+#[test]
+fn contact_manager_json_migrates_legacy_v1_contacts_to_v2() {
+    let legacy = r#"{
+        "contacts": {
+            "contacts": [{
+                "id": "legacy-contact",
+                "fingerprint": "fp-legacy",
+                "meta": {
+                    "label": "Legacy",
+                    "notes": "",
+                    "blocked": false,
+                    "createdAt": "2026-01-01T00:00:00.000Z",
+                    "updatedAt": "2026-01-01T00:00:00.000Z"
+                },
+                "publicKeyBase64": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+                "mlKey": "bWxrZXk=",
+                "edPublicKeyBase64": "",
+                "mlDsaPublicKeyBase64": ""
+            }]
+        },
+        "groups": { "groups": [] }
+    }"#;
+
+    let manager: ContactManagerJson =
+        serde_json::from_str(legacy).expect("legacy V1 contact manager JSON should load");
+    let contact = &manager.contacts.contacts[0];
+    assert_eq!(contact.schema_version, 2);
+    assert_eq!(contact.id, "legacy-contact");
+    assert!(contact.keys.iter().any(|entry| entry.id == "pq:ml-kem-768"));
 }
