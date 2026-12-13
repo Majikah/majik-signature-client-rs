@@ -246,6 +246,8 @@ The `ipc` module is a transport-agnostic adapter surface; it does not depend on 
 
 Account lifecycle operations remain on `client.keys_mut()` and the underlying `majik_key_client::ipc` surface. An application or separate Tauri plugin is responsible for registering commands, choosing which paths a webview may access, forwarding progress/cancellation, and mapping events to its transport.
 
+The current signing operations in `ipc::ops` intentionally call the explicit V1 signing methods and retain their established V1-shaped DTOs (`MajikSignatureJSON`). This transport adapter is kept stable rather than silently changing its serialized response shape in the same crate release. Use the direct `SignatureClient` V2-default APIs for protocol V2 until a separately versioned IPC DTO/command surface is introduced.
+
 Input boundaries:
 
 | Input | Client limit |
