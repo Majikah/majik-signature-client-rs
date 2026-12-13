@@ -1,5 +1,6 @@
-//! File-level operations: embedded and detached signing, verification, chains and revisions,
-//! allowlists, signatories, seals and envelope queries.
+//! Legacy V1 buffered file-signing and verification operations, including chains, revisions,
+//! allowlists, signatories, seals and envelope queries. Unsuffixed V2-default file-signing
+//! methods and version-dispatched verification are implemented in `crate::v2`.
 
 use jiff::Timestamp;
 use majik_signature::protocol::v1::signature::MajikSignature;
