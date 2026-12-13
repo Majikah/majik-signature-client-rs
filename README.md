@@ -1,19 +1,20 @@
 # Majik Signature Client
 
-[![Crates.io](https://img.shields.io/crates/v/majik-signature-client)](https://crates.io/crates/majik-signature-client)
-[![Downloads](https://img.shields.io/crates/d/majik-signature-client?label=downloads)](https://crates.io/crates/majik-signature-client)
-[![Documentation](https://docs.rs/majik-signature-client/badge.svg)](https://docs.rs/majik-signature-client)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-![MSRV: 1.92](https://img.shields.io/badge/MSRV-1.92%2B-orange)
+[![Developed by Zelijah](https://img.shields.io/badge/Developed%20by-Zelijah-red?logo=github&logoColor=white&style=for-the-badge)](https://thezelijah.world) ![GitHub Sponsors](https://img.shields.io/github/sponsors/jedlsf?style=for-the-badge&label=Sponsors&link=https%3A%2F%2Fgithub.com%2Fsponsors%2Fjedlsf)
 
-[![MJKSIG media type](https://img.shields.io/badge/IANA-MJKSIG-green)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksig)
-[![MJKSMAP media type](https://img.shields.io/badge/IANA-MJKSMAP-green)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksmap)
+[![Crates.io](https://img.shields.io/crates/v/majik-signature-client?logo=rust)](https://crates.io/crates/majik-signature-client) ![crates downloads](https://img.shields.io/crates/d/majik-signature-client?logo=rust&color=D34516&label=Downloads) [![Socket Badge](https://badge.socket.dev/cargo/package/majik-signature-client)](https://badge.socket.dev/cargo/package/majik-signature-client) [![Documentation](https://docs.rs/majik-signature-client/badge.svg)](https://docs.rs/majik-signature-client) [![License](https://img.shields.io/badge/License-Apache_2.0-D34516.svg)](./LICENSE) ![Rust](https://img.shields.io/badge/Rust-1.92%2B-D34516)
+
+[![IANA MJKSIG](https://img.shields.io/badge/IANA-vnd.majikah.mjksig-green?style=for-the-badge)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksig) [![IANA MJKSMAP](https://img.shields.io/badge/IANA-vnd.majikah.mjksmap-green?style=for-the-badge)](https://www.iana.org/assignments/media-types/application/vnd.majikah.mjksmap)
 
 **Majik Signature Client** is the synchronous Rust application layer for [Majik Signature](https://github.com/Majikah/majik-signature-rs). It composes the Majik Key account client with signature-aware contacts, file operations, encrypted stamps, history, preferences, backups, and native-path streaming.
 
 Version **2.0.0** makes protocol V2 the default for new content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signatures. It preserves explicit V1 signing paths and version-dispatched verification for both protocol generations.
 
 The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` and exposes it through `keys()` / `keys_mut()`.
+
+[![Click here for the full API reference](https://img.shields.io/badge/Click_here_for_the_full_API_reference-EA7F05?style=for-the-badge)](./API_REFERENCE.md)
+
+---
 
 ## Install
 
