@@ -87,8 +87,8 @@ pub use v2::{
     BatchSignFileInputV2, BatchSignFileOutputV2, SealV2Result, SignV2Result, SignerRefV2,
     VersionedDetachedFileSignOptions, VersionedDetachedFileSignOptionsV2,
     VersionedFileEnvelopeInput, VersionedFileSignOptions, VersionedFileSignResult,
-    VersionedFileVerifyOptions, VersionedFileVerifyResult,
-    VersionedSignOptions, VersionedSignResult, VersionedVerifyResult,
+    VersionedFileVerifyOptions, VersionedFileVerifyResult, VersionedSignOptions,
+    VersionedSignResult, VersionedVerifyResult,
 };
 
 /// Contact manager compatibility namespace.
