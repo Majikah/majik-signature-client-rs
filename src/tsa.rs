@@ -1,4 +1,4 @@
-//! Two-step trusted-timestamp flow. The network call to the TSA lives in the caller (TypeScript,
+//! V1-only two-step trusted-timestamp flow. The network call to the TSA lives in the caller (TypeScript,
 //! which holds the session); Rust signs, hands back the request, then finishes with the returned
 //! timestamp:
 //!
