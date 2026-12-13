@@ -26,7 +26,8 @@ use sha2::{Digest, Sha256};
 
 use super::dto::*;
 use super::input::{
-    deliver, join_output_dir, mime_from_name, BytesOutput, FileInput, IntoMjksig, OutputTarget,
+    deliver, join_output_dir, mime_from_name, BytesOutput, FileInput, IntoMjksig, LoadLimits,
+    OutputTarget,
 };
 use crate::backup::{BackupType, RestoreContactsOptions, SelectiveRestoreOptions};
 use crate::client::{HydrateReport, SignatureClient};
@@ -41,6 +42,46 @@ use crate::stamps::{StampAssetKind, StampMeta};
 
 fn invalid(msg: impl Into<String>) -> SignatureClientError {
     SignatureClientError::Invalid(msg.into())
+}
+
+/// Upper bound for client-level batches (the protocol's own map limits remain independent).
+pub const MAX_IPC_BATCH_FILES: usize = 10_000;
+/// Aggregate byte ceiling for file sets buffered by IPC batch and revision operations.
+pub const MAX_IPC_BATCH_BYTES: u64 = 1024 * 1024 * 1024;
+
+fn check_batch_file_count(count: usize) -> Result<()> {
+    if count > MAX_IPC_BATCH_FILES {
+        return Err(invalid(format!(
+            "IPC batch exceeds the maximum of {MAX_IPC_BATCH_FILES} files"
+        )));
+    }
+    Ok(())
+}
+
+fn load_revision_bytes(
+    final_file: &FileInput,
+    revisions: &[FileInput],
+) -> Result<(Vec<u8>, Vec<Vec<u8>>, Option<String>, u64)> {
+    check_batch_file_count(revisions.len().saturating_add(1))?;
+    let final_loaded = final_file.load()?;
+    let final_mime_type = final_loaded.mime_type;
+    let final_bytes = final_loaded.bytes;
+    let mut total = final_bytes.len() as u64;
+    if total > MAX_IPC_BATCH_BYTES {
+        return Err(invalid("Revision set exceeds the 1 GiB aggregate input limit"));
+    }
+
+    let mut loaded = Vec::with_capacity(revisions.len());
+    for revision in revisions {
+        let remaining = MAX_IPC_BATCH_BYTES.saturating_sub(total);
+        let file = revision.load_with(LoadLimits {
+            max_bytes: remaining,
+            allow_empty: false,
+        })?;
+        total = total.saturating_add(file.bytes.len() as u64);
+        loaded.push(file.bytes);
+    }
+    Ok((final_bytes, loaded, final_mime_type, total))
 }
 
 // ─── Session ─────────────────────────────────────────────────────────────────
@@ -1008,18 +1049,15 @@ pub fn verify_file_revisions(
     final_file: &FileInput,
     revisions: &[FileInput],
 ) -> Result<RevisionSetDto> {
-    let last = final_file.load()?;
-    let loaded: Vec<Vec<u8>> = revisions
-        .iter()
-        .map(|r| r.load().map(|f| f.bytes))
-        .collect::<Result<_>>()?;
+    let (last_bytes, loaded, mime_type, _total) =
+        load_revision_bytes(final_file, revisions)?;
     let refs: Vec<&[u8]> = loaded.iter().map(|v| v.as_slice()).collect();
     let opts = majik_signature::VerifyRevisionsOptions {
-        mime_type: last.mime_type.clone(),
+        mime_type,
         now: None,
         resolve_public_keys: None,
     };
-    let r = c.verify_file_revisions(&last.bytes, &refs, Some(opts))?;
+    let r = c.verify_file_revisions(&last_bytes, &refs, Some(opts))?;
     Ok(RevisionSetDto {
         all_valid: r.all_valid,
         is_complete_set: r.is_complete_set,
@@ -1042,19 +1080,25 @@ pub fn verify_file_revisions_detached(
     revisions: &[FileInput],
     envelope: &FileInput,
 ) -> Result<RevisionSetDto> {
-    let last = final_file.load()?;
-    let loaded: Vec<Vec<u8>> = revisions
-        .iter()
-        .map(|r| r.load().map(|f| f.bytes))
-        .collect::<Result<_>>()?;
+    check_batch_file_count(revisions.len().saturating_add(2))?;
+    let (last_bytes, loaded, mime_type, total) =
+        load_revision_bytes(final_file, revisions)?;
+    let remaining = MAX_IPC_BATCH_BYTES.saturating_sub(total);
+    let envelope = EnvelopeInput::Bytes(
+        envelope
+            .load_with(LoadLimits {
+                max_bytes: remaining,
+                allow_empty: false,
+            })?
+            .bytes,
+    );
     let refs: Vec<&[u8]> = loaded.iter().map(|v| v.as_slice()).collect();
-    let envelope = EnvelopeInput::Bytes(envelope.load()?.bytes);
     let opts = majik_signature::VerifyRevisionsOptions {
-        mime_type: last.mime_type,
+        mime_type,
         now: None,
         resolve_public_keys: None,
     };
-    let r = c.verify_file_revisions_detached(&last.bytes, &refs, envelope, Some(opts))?;
+    let r = c.verify_file_revisions_detached(&last_bytes, &refs, envelope, Some(opts))?;
     Ok(RevisionSetDto {
         all_valid: r.all_valid,
         is_complete_set: r.is_complete_set,
@@ -1227,24 +1271,29 @@ pub fn register_chain_anchor(
 // ─── Signature maps & ordering ───────────────────────────────────────────────
 
 fn batch_files(inputs: &[FileInput]) -> Result<Vec<BatchFileInput>> {
-    inputs
-        .iter()
-        .enumerate()
-        .map(|(i, input)| {
-            let f = input.load()?;
-            let path = match input {
-                FileInput::Path { path, .. } => path.clone(),
-                FileInput::Bytes { name, .. } => {
-                    name.clone().unwrap_or_else(|| format!("file-{i}"))
-                }
-            };
-            Ok(BatchFileInput {
-                path,
-                blob: f.bytes,
-                mime_type: f.mime_type,
-            })
-        })
-        .collect()
+    check_batch_file_count(inputs.len())?;
+    let mut total = 0u64;
+    let mut files = Vec::with_capacity(inputs.len());
+    for (i, input) in inputs.iter().enumerate() {
+        let remaining = MAX_IPC_BATCH_BYTES.saturating_sub(total);
+        let file = input.load_with(LoadLimits {
+            max_bytes: remaining,
+            allow_empty: false,
+        })?;
+        total = total.saturating_add(file.bytes.len() as u64);
+        let path = match input {
+            FileInput::Path { path, .. } => path.clone(),
+            FileInput::Bytes { name, .. } => {
+                name.clone().unwrap_or_else(|| format!("file-{i}"))
+            }
+        };
+        files.push(BatchFileInput {
+            path,
+            blob: file.bytes,
+            mime_type: file.mime_type,
+        });
+    }
+    Ok(files)
 }
 
 fn verify_inputs(inputs: &[FileInput]) -> Result<Vec<BatchVerifyInput>> {
@@ -1534,4 +1583,27 @@ pub fn restore_app_data_selective(
 #[allow(dead_code)]
 fn _unused(_: VerificationResult, _: Option<&str>) {
     let _ = mime_from_name;
+}
+
+#[cfg(test)]
+mod security_boundary_tests {
+    use super::*;
+
+    #[test]
+    fn ipc_batch_file_count_is_bounded() {
+        assert!(check_batch_file_count(MAX_IPC_BATCH_FILES).is_ok());
+        assert!(check_batch_file_count(MAX_IPC_BATCH_FILES + 1).is_err());
+    }
+
+    #[test]
+    fn revision_sets_count_the_final_file_and_detached_envelope() {
+        let revisions = vec![
+            FileInput::Bytes { data: "eA==".into(), name: None, mime_type: None };
+            MAX_IPC_BATCH_FILES
+        ];
+        assert!(load_revision_bytes(
+            &FileInput::Bytes { data: "eA==".into(), name: None, mime_type: None },
+            &revisions
+        ).is_err());
+    }
 }

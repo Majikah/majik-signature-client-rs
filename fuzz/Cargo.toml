@@ -1,0 +1,38 @@
+[package]
+name = "majik-signature-client-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+base64 = "0.23"
+serde_json = "1"
+majik-signature-client = { path = ".." }
+majik-signature = "2.2.0"
+
+[[bin]]
+name = "client_file_input"
+path = "fuzz_targets/client_file_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "contact_import"
+path = "fuzz_targets/contact_import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "signature_containers"
+path = "fuzz_targets/signature_containers.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

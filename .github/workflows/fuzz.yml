@@ -1,0 +1,44 @@
+name: Security fuzz smoke
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: Linux cargo-fuzz smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@nightly
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+
+      - name: Fuzz IPC file input
+        run: cargo +nightly fuzz run client_file_input -- -max_total_time=30 -max_len=1048576
+
+      - name: Fuzz contact import
+        run: cargo +nightly fuzz run contact_import -- -max_total_time=30 -max_len=1048576
+
+      - name: Fuzz signature containers
+        run: cargo +nightly fuzz run signature_containers -- -max_total_time=30 -max_len=1048576
+
+      - name: Upload fuzz artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: majik-signature-client-fuzz-artifacts
+          path: |
+            fuzz/artifacts/
+            fuzz/corpus/
+          if-no-files-found: ignore
