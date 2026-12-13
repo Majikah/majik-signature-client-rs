@@ -1990,8 +1990,7 @@ mod tests {
         assert_eq!(verified_detached_v2.protocol_version(), 2);
         assert!(verified_detached_v2.is_valid());
 
-        let detached_v1_options =
-            VersionedDetachedFileSignOptions::V1(Box::default());
+        let detached_v1_options = VersionedDetachedFileSignOptions::V1(Box::default());
         let detached_v1 = client
             .sign_file_detached_versioned(file, Some(&detached_v1_options), &context)
             .expect("explicit detached V1 override should use the legacy signer");
