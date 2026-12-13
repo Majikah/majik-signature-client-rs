@@ -1,5 +1,6 @@
-//! Signing core: the signing-session counter, `with_signing_key`, signer resolution, and the
-//! content-level sign/verify methods of `MajikSignatureClient`.
+//! Legacy V1 content-signing and verification implementations, signer resolution, and
+//! the signing-session counter for `SignatureClient`. New unsuffixed content-signing
+//! methods are version-dispatched and implemented in `crate::v2`.
 //!
 //! Unlocking never prompts. If the account is locked, operations fail with the key client's
 //! `unlockRequired` error; the UI collects the passphrase, calls `keys_mut().unlock_account(..)`
