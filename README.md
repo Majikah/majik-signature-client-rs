@@ -199,6 +199,21 @@ Streaming operations record signature/history metadata but intentionally do not 
 | `backup` | `STMP` / `MJKC` / `MJKA` backups (magic header + `majik-cjson`), read / restore / selective restore |
 | `logs`, `prefs`, `events`, `hooks`, `shared`, `bus` | history + activity logs, user app preferences, one merged event stream, own-account<->contact sync |
 
+### Rust API shape and compatibility
+
+The Rust client keeps the existing unsuffixed sign / verify and file methods on their V1 behavior for this 1.x release. Use the additive versioned facade (V2 by default) or explicit *_v2 methods for crypto-agile operations. A future major 2.0 release can revisit the unsuffixed defaults; this dependency and feature update does not silently change them.
+
+Contact and group queries are provided by the underlying ContactManager through SignatureClient::with_contacts, rather than duplicated as dozens of top-level wrappers. For example, an owned contact snapshot can be retrieved with:
+
+```rust
+let contact = client.with_contacts(|contacts| {
+    contacts.get_contact_by_address(address).cloned()
+})?;
+```
+
+The manager also provides multi-ID/public-key lookup, list filters, group membership, favorites, and blocked-contact operations. Clone borrowed records inside the closure so they do not outlive the contacts lock. The ipc module is a separate transport-agnostic host adapter; the canonical V2 APIs live on SignatureClient and can be bound by a Tauri/plugin layer without making the core client depend on a specific transport.
+
+
 
 ## Client-side batch input bounds
 
