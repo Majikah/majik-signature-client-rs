@@ -1334,8 +1334,7 @@ mod tests {
             )
             .expect("V2 signing without a history payload should succeed");
         let no_payload_hash = no_payload_signed.signature.to_json().content_hash;
-        let no_payload_reference =
-            format!("{}:{}", no_payload_hash.alg, no_payload_hash.hash);
+        let no_payload_reference = format!("{}:{}", no_payload_hash.alg, no_payload_hash.hash);
         let history = client.list_history_for_active_account();
         let metadata_only = history
             .iter()
