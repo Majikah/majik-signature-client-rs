@@ -2014,4 +2014,96 @@ mod tests {
         assert_eq!(verified_detached_v1.protocol_version(), 1);
         assert!(verified_detached_v1.is_valid());
     }
+    #[test]
+    fn versioned_detached_v2_file_can_attach_and_verify_trusted_tsa() {
+        use majik_key::MnemonicLanguage;
+        use majik_signature::protocol::v2::types::TsaIdentityV2;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let file = b"Versioned detached V2 TSA integration test";
+        let context = OpContext::default();
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("Versioned file TSA"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+
+        let tsa_signer = {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("active TSA account key should exist");
+            SignatureClient::expected_signer_v2_from_key(key, None)
+                .expect("TSA signer should expose its V2 signing keys")
+        };
+        let seed_signature = client
+            .sign_file_detached_v2(file, &SignFileV2Options::default(), &context)
+            .expect("seed detached V2 signature should succeed");
+        let tsa_request = seed_signature
+            .signature
+            .build_tsa_request_payload(None, None)
+            .expect("V2 content-scoped TSA request should be constructed");
+        let tsa_token = client
+            .sign_tsa_v2(
+                &tsa_request,
+                TsaIdentityV2 {
+                    id: "majik-test-tsa".into(),
+                    signer_fingerprint: tsa_signer.signer_id.clone(),
+                },
+                None,
+                &context,
+            )
+            .expect("V2 TSA token should be issued");
+
+        let options = VersionedDetachedFileSignOptions::V2(Box::new(
+            VersionedDetachedFileSignOptionsV2 {
+                options: SignFileV2Options::default(),
+                tsa: Some(tsa_token),
+                trusted_tsa_signer: Some(tsa_signer.clone()),
+            },
+        ));
+        let signed = client
+            .sign_file_detached_versioned(file, Some(&options), &context)
+            .expect("versioned V2 detached signing with TSA should succeed");
+        let result = match signed {
+            VersionedDetachedFileSignResult::V2(result) => result,
+            VersionedDetachedFileSignResult::V1(_) => {
+                panic!("V2 options must not dispatch to the V1 signer")
+            }
+        };
+
+        assert!(result.signature.has_tsa());
+        assert!(result
+            .envelope
+            .signatures
+            .iter()
+            .any(|entry| entry.signer_id == result.signature.signer_id() && entry.tsa.is_some()));
+        let tsa_verification = client
+            .verify_tsa_v2(&result.signature, Some(&tsa_signer))
+            .expect("attached TSA token should be verifiable");
+        assert!(tsa_verification.valid);
+        assert!(tsa_verification.trusted);
+
+        let content_hash = result.signature.to_json().content_hash;
+        let history_reference = format!("{}:{}", content_hash.alg, content_hash.hash);
+        let history = client.list_history_for_active_account();
+        let history_entry = history
+            .iter()
+            .find(|entry| {
+                entry.reference_id == history_reference
+                    && entry.history_type == HistoryType::Sign
+            })
+            .expect("detached TSA signing should be recorded in history");
+        assert!(history_entry.operation.detached);
+        assert!(history_entry.operation.tsa);
+    }
+
 }
