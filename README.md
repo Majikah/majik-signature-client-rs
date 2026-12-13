@@ -91,7 +91,7 @@ There are two independent version numbers:
 
 The crate supports both protocol generations. The normal unsuffixed content, buffered-file, batch, and SignRoom session signing methods now use V2:
  
-- `sign(..., None, ...)`, `sign_text(..., None, ...)`, and `sign_content(...)` create V2 records using the default Ed25519 + ML-DSA-87 profile.
+- `sign(..., None, ...)`, `sign_text(..., None, ...)`, `sign_content(...)`, `sign_and_serialize(...)`, `sign_to_json(...)`, and `sign_and_detach(...)` create or serialize V2 records using the default Ed25519 + ML-DSA-87 profile.
 - `sign_file(..., None, ...)` and `sign_file_detached(..., None, ...)` create V2 file records/envelopes.
 - `batch_sign_files(...)` and `sign_session_file(...)` use the V2 client batch and SignRoom session APIs.
 - `sign_batch_detached(...)` creates a V2 MJKSMAP or separate V2 detached sidecars; use `sign_batch_detached_v1(...)` only for legacy V1 MJKSMAP output.
