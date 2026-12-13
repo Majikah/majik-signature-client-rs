@@ -583,7 +583,7 @@ impl SignatureClient {
     // ── Sign ─────────────────────────────────────────────────────────────────
 
     /// Sign `content` with the context account's hybrid key.
-    pub fn sign(
+    pub fn sign_v1(
         &mut self,
         content: &[u8],
         options: Option<&SignOptions>,
@@ -614,25 +614,25 @@ impl SignatureClient {
     }
 
     /// Sign and return the base64 `serialize()` form.
-    pub fn sign_and_serialize(
+    pub fn sign_and_serialize_v1(
         &mut self,
         content: &[u8],
         options: Option<&SignOptions>,
         ctx: &OpContext,
     ) -> Result<String> {
-        Ok(self.sign(content, options, ctx)?.signature.serialize()?)
+        Ok(self.sign_v1(content, options, ctx)?.signature.serialize()?)
     }
 
-    pub fn sign_to_json(
+    pub fn sign_to_json_v1(
         &mut self,
         content: &[u8],
         options: Option<&SignOptions>,
         ctx: &OpContext,
     ) -> Result<MajikSignatureJSON> {
-        Ok(self.sign(content, options, ctx)?.signature.to_json())
+        Ok(self.sign_v1(content, options, ctx)?.signature.to_json())
     }
 
-    pub fn sign_text(
+    pub fn sign_text_v1(
         &mut self,
         text: &str,
         options: Option<&SignOptions>,
@@ -642,11 +642,11 @@ impl SignatureClient {
         if opts.content_type.is_none() {
             opts.content_type = Some("text/plain".to_string());
         }
-        self.sign(text.as_bytes(), Some(&opts), ctx)
+        self.sign_v1(text.as_bytes(), Some(&opts), ctx)
     }
 
     /// Sign and produce a detached-signature JSON string (TS `signAndDetach`).
-    pub fn sign_and_detach(
+    pub fn sign_and_detach_v1(
         &mut self,
         content: &[u8],
         options: Option<&SignOptions>,
@@ -658,7 +658,7 @@ impl SignatureClient {
             .to_json_string()?)
     }
 
-    pub fn sign_content(
+    pub fn sign_content_v1(
         &mut self,
         content: &[u8],
         options: &ContentSignOptions,
@@ -670,7 +670,7 @@ impl SignatureClient {
             valid_until: options.valid_until.clone(),
             ..Default::default()
         };
-        self.sign(content, Some(&sign_options), ctx)
+        self.sign_v1(content, Some(&sign_options), ctx)
     }
 
     // ── Verify ───────────────────────────────────────────────────────────────
