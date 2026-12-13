@@ -492,7 +492,6 @@ fn contact_manager_json_migrates_legacy_v1_contacts_to_v2() {
     assert!(contact.keys.iter().any(|entry| entry.id == "pq:ml-kem-768"));
 }
 
-
 #[test]
 fn contact_card_json_import_rejects_duplicate_object_keys() {
     let duplicate = r#"{
