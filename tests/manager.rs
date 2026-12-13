@@ -328,7 +328,8 @@ fn malformed_contact_rows_are_reported_not_fatal() {
     m.add_contact(contact("good", "Good")).unwrap();
     {
         // The legacy ML-KEM field is valid Base64, but the missing X25519 key makes the contact invalid.
-        let bad = r#"{"id":"bad","fingerprint":"fpb","meta":{},"publicKeyBase64":"","mlKey":"eA=="}"#;
+        let bad =
+            r#"{"id":"bad","fingerprint":"fpb","meta":{},"publicKeyBase64":"","mlKey":"eA=="}"#;
         conn.lock()
             .unwrap()
             .execute(
