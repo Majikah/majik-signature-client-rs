@@ -615,7 +615,7 @@ impl SignatureClient {
     ) -> Result<VersionedVerifyResult> {
         let expected = match signature {
             MajikSignatureRecordInput::V1(_) => {
-                ExpectedSignerInput::V1(MajikSignatureV1::expected_signer_from_key(key)?)
+                ExpectedSignerInput::V1(MajikSignatureV1::public_keys_from_majik_key(key)?)
             }
             MajikSignatureRecordInput::V2(record) => {
                 let algorithms = record.algorithms();
@@ -679,7 +679,7 @@ impl SignatureClient {
             })?;
             match signature {
                 MajikSignatureRecordInput::V1(_) => {
-                    ExpectedSignerInput::V1(Self::contact_to_expected_signer(contact)?)
+                    ExpectedSignerInput::V1(Self::contact_to_public_keys(contact)?)
                 }
                 MajikSignatureRecordInput::V2(record) => {
                     let algorithms = record.algorithms();
