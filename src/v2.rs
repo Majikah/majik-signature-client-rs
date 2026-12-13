@@ -2589,6 +2589,64 @@ mod tests {
         client
             .add_contact(contact)
             .expect("test contact should be stored");
+
+        let content = b"V2 local content signer verification";
+        let signed_content_v2 = client
+            .sign_versioned(content, None, &context)
+            .expect("V2 content signing should succeed");
+        let content_account_result = client
+            .verify_versioned_for_account(
+                content,
+                &signed_content_v2.signature,
+                None,
+                None,
+                &context,
+            )
+            .expect("V2 account content verification should succeed");
+        assert_eq!(content_account_result.protocol_version(), 2);
+        assert!(content_account_result.is_valid());
+        let content_contact_result = client
+            .verify_versioned_for_contact(
+                content,
+                &signed_content_v2.signature,
+                "local-v2-contact",
+                None,
+                &context,
+            )
+            .expect("V2 contact content verification should succeed");
+        assert_eq!(content_contact_result.protocol_version(), 2);
+        assert!(content_contact_result.is_valid());
+
+        let signed_content_v1 = client
+            .sign_versioned(
+                content,
+                Some(&VersionedSignOptions::V1(None)),
+                &context,
+            )
+            .expect("V1 content signing should succeed");
+        let content_account_v1 = client
+            .verify_versioned_for_account(
+                content,
+                &signed_content_v1.signature,
+                None,
+                None,
+                &context,
+            )
+            .expect("V1 account content verification should succeed");
+        assert_eq!(content_account_v1.protocol_version(), 1);
+        assert!(content_account_v1.is_valid());
+        let content_contact_v1 = client
+            .verify_versioned_for_contact(
+                content,
+                &signed_content_v1.signature,
+                "local-v2-contact",
+                None,
+                &context,
+            )
+            .expect("V1 contact content verification should succeed");
+        assert_eq!(content_contact_v1.protocol_version(), 1);
+        assert!(content_contact_v1.is_valid());
+
         let contact_result = client
             .verify_file_versioned_for_contact(signed_v2.blob(), "local-v2-contact", None, &context)
             .expect("V2 contact verification should succeed");
