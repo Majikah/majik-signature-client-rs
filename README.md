@@ -92,7 +92,7 @@ The 1.6.0 client adds path-backed batch operations that reuse the same format-aw
 canonicalization plans as the single-file streaming APIs. Each input pairs a
 relative `manifest_path` with a native `source_path`; the client opens the
 source, constructs a canonical `RewrittenFileReader`, and passes those readers
-to the core 1.6.0 streaming batch operations.
+to the core 2.2.0 streaming batch operations.
 
 ```rust
 use majik_signature_client::{
@@ -134,7 +134,7 @@ envelope-key verification. Both streaming operations preserve path-first
 tamper detection and content-hash relocation behavior, support per-file
 progress, maximum input sizes, and cancellation.
 
-The supported chunk override range is 64 KiB–64 MiB, matching the core 1.6.0
+The supported chunk override range is 64 KiB–64 MiB, matching the core 2.2.0
 contract. The 1 MiB default and 8 MiB automatic core threshold are unchanged.
 
 ### Streaming format support
