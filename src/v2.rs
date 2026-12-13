@@ -1296,7 +1296,10 @@ mod tests {
                     entry.reference_id == file_reference && entry.history_type == history_type
                 })
                 .expect("embedded V2 file operation should be recorded");
-            assert_eq!(entry.operation.digest_algorithm.as_deref(), Some(file_hash.alg.as_str()));
+            assert_eq!(
+                entry.operation.digest_algorithm.as_deref(),
+                Some(file_hash.alg.as_str())
+            );
             assert_eq!(entry.operation.digest_entry.as_ref(), Some(&file_hash));
             assert_eq!(entry.operation.digest, file_hash.hash);
         }
