@@ -7,6 +7,7 @@
 
 use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
+use majik_signature::core::signature::SignatureHandlerRegistry;
 use majik_signature::protocol::v2::types::{IntegrityResultV2, MultiSigEnvelopeV2JSON};
 use majik_signature::{
     CanSignResultV2, EnvelopeInfoV2, EnvelopeInputV2, ExpectedSignerV2, FileVerificationV2,
@@ -112,6 +113,7 @@ fn required_key_ids(algorithms: &[String]) -> Result<Vec<KeyId>> {
     algorithms
         .iter()
         .map(|algorithm| {
+            SignatureHandlerRegistry::require(algorithm)?;
             KeyId::parse(algorithm).ok_or_else(|| {
                 SignatureClientError::Invalid(format!(
                     "No Majik Key identifier is registered for signature algorithm {algorithm}."
@@ -1061,6 +1063,7 @@ mod tests {
     fn v2_profile_rejects_empty_or_unregistered_algorithms() {
         assert!(required_key_ids(&[]).is_err());
         assert!(required_key_ids(&["not-a-registered-algorithm".to_string()]).is_err());
+        assert!(required_key_ids(&["pq:ml-kem-768".to_string()]).is_err());
     }
 
     #[test]
