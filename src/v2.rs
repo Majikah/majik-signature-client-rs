@@ -1872,5 +1872,99 @@ mod tests {
             assert_eq!(entry.operation.digest_entry.as_ref(), Some(&detached_hash));
             assert_eq!(entry.operation.digest, detached_hash.hash);
         }
+
+    #[test]
+    fn versioned_file_facade_defaults_to_v2_and_dispatches_explicit_v1() {
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let file = b"Versioned file facade integration test";
+        let context = OpContext::default();
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("Versioned file facade"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+
+        let signed_v2 = client
+            .sign_file_versioned(file, None, &context)
+            .expect("omitted file protocol should default to V2");
+        assert_eq!(signed_v2.protocol_version(), 2);
+        let verified_v2 = client
+            .verify_file_versioned(signed_v2.blob(), None, &context)
+            .expect("embedded V2 file should be detected");
+        assert_eq!(verified_v2.protocol_version(), 2);
+        assert!(verified_v2.is_valid());
+
+        let v1_options = VersionedFileSignOptions::V1(SignFileOptions {
+            mime_type: Some("text/plain".into()),
+            ..Default::default()
+        });
+        let signed_v1 = client
+            .sign_file_versioned(file, Some(&v1_options), &context)
+            .expect("explicit file V1 override should use the legacy signer");
+        assert_eq!(signed_v1.protocol_version(), 1);
+        let verified_v1 = client
+            .verify_file_versioned(signed_v1.blob(), None, &context)
+            .expect("embedded V1 file should be detected");
+        assert_eq!(verified_v1.protocol_version(), 1);
+        assert!(verified_v1.is_valid());
+
+        let detached_v2 = client
+            .sign_file_detached_versioned(file, None, &context)
+            .expect("detached signing should default to V2");
+        assert_eq!(detached_v2.protocol_version(), 2);
+        let detached_v2_envelope = match &detached_v2 {
+            VersionedDetachedFileSignResult::V2(result) => {
+                VersionedFileEnvelopeInput::V2(EnvelopeInputV2::Json(Box::new(
+                    result.envelope.clone(),
+                )))
+            }
+            VersionedDetachedFileSignResult::V1(_) => unreachable!("V2 default is asserted above"),
+        };
+        let verified_detached_v2 = client
+            .verify_file_detached_versioned(
+                detached_v2.blob(),
+                &detached_v2_envelope,
+                None,
+                &context,
+            )
+            .expect("V2 detached envelope should select V2 verification");
+        assert_eq!(verified_detached_v2.protocol_version(), 2);
+        assert!(verified_detached_v2.is_valid());
+
+        let detached_v1_options =
+            VersionedDetachedFileSignOptions::V1(SignDetachedFileOptions::default());
+        let detached_v1 = client
+            .sign_file_detached_versioned(file, Some(&detached_v1_options), &context)
+            .expect("explicit detached V1 override should use the legacy signer");
+        assert_eq!(detached_v1.protocol_version(), 1);
+        let detached_v1_envelope = match &detached_v1 {
+            VersionedDetachedFileSignResult::V1(result) => {
+                VersionedFileEnvelopeInput::V1(EnvelopeInput::Envelope(result.envelope.clone()))
+            }
+            VersionedDetachedFileSignResult::V2(_) => {
+                unreachable!("explicit V1 override is asserted above")
+            }
+        };
+        let verified_detached_v1 = client
+            .verify_file_detached_versioned(
+                detached_v1.blob(),
+                &detached_v1_envelope,
+                None,
+                &context,
+            )
+            .expect("V1 detached envelope should select V1 verification");
+        assert_eq!(verified_detached_v1.protocol_version(), 1);
+        assert!(verified_detached_v1.is_valid());
+    }
     }
 }
