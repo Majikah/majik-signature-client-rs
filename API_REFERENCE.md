@@ -124,7 +124,7 @@ Versioned options/result models exposed by the crate include `VersionedSignOptio
 
 V2 client operations include:
 
-- Batch: `batch_sign_files(...)` and `batch_sign_files_v2(...)` are V2; `batch_sign_files_v1(...)` is the explicit legacy V1 operation. `batch_verify_files` dispatches mixed embedded versions.
+- Batch: `batch_sign_files(...)` defaults to V2; `batch_sign_files_v2(...)` is its explicit alias; `batch_sign_files_v1(...)` is the legacy V1 operation. `batch_verify_files` dispatches mixed embedded versions.
 - MJKSMAP: `sign_batch_detached_v2`, `sign_batch_detached_v2_stream`, `verify_files_from_v2_mjksmap`, `verify_files_from_v2_mjksmap_stream`, `summarize_v2_batch_verification`.
 - Envelope inspection: `get_v2_envelope`, `get_v2_envelope_info`, `get_v2_allowlist`, `get_v2_signatories`, `get_v2_all_signatories`, `get_v2_issuer`, `get_v2_chain_anchors`, `v2_file_handlers`.
 - Signing state: `can_sign_v2`, `is_v2_multi_sig`, `has_v2_signature`, `is_v2_signed`.
