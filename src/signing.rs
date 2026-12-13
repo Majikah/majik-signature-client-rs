@@ -501,7 +501,7 @@ impl SignatureClient {
         Ok(MajikSignature::expected_signer_from_key(key)?)
     }
 
-    fn contact_to_expected_signer(contact: &MajikContact) -> Result<ExpectedSigner> {
+    pub(crate) fn contact_to_expected_signer(contact: &MajikContact) -> Result<ExpectedSigner> {
         if contact.ed_public_key_base64().is_empty()
             || contact.ml_dsa_public_key_base64().is_empty()
         {
