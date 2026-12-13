@@ -8,7 +8,9 @@
 - Restrict V2 algorithm selection to registered signature algorithms; KEM/key-agreement identifiers cannot be used as signing algorithms.
 - Preserve algorithm-tagged V2 digests in history records and V2 sign/verify event payloads, with regression coverage for legacy wire compatibility.
 - Align Office streaming ZIP canonicalization with the core handler by rejecting duplicate entry names.
-- Keep legacy V1 record operations explicit while the remaining unsuffixed client API dispatch is migrated to the TypeScript client's V2-by-default behavior.
+- Add a V2-default versioned content-signing facade with an explicit V1 override and record-version-dispatched verification, preserving existing V1 method signatures.
+- Normalize legacy V1 contacts during SQLite hydration and backup deserialization; strictly parse imported contact-card JSON and reject duplicate object keys.
+- Keep file-level unsuffixed APIs and the remaining application workflows under the explicit V1 compatibility surface pending a separately reviewed versioned facade.
 ## 1.6.0 - 2026-11-28
 
 - Align the Rust client crate and `majik-signature` dependency at 1.6.0.
