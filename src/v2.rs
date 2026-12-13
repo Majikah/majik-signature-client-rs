@@ -652,10 +652,9 @@ impl SignatureClient {
                 MajikSignatureRecordInput::V2(record) => {
                     let algorithms = record.algorithms();
                     required_key_ids(&algorithms)?;
-                    ExpectedSignerInput::V2(SignatureCore::expected_signer_from_key_with_algorithms(
-                        key,
-                        &algorithms,
-                    )?)
+                    ExpectedSignerInput::V2(
+                        SignatureCore::expected_signer_from_key_with_algorithms(key, &algorithms)?,
+                    )
                 }
             }
         };
