@@ -26,7 +26,7 @@ use crate::contacts::majik_contact::MajikContact;
 use crate::error::{Result, SignatureClientError};
 use crate::events::{SigOnlyEvent, VerifyEventPayload};
 use crate::files::{SignDetachedFileOptions, SignFileOptions};
-use crate::logs::{HistorySource, HistoryStatus, HistoryType, LogEnvelope};
+use crate::logs::{HistoryStatus, HistoryType, LogEnvelope};
 use crate::signing::{OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
@@ -122,12 +122,12 @@ pub enum VersionedFileSignOptions {
     /// Explicit legacy V1 file-signing options.
     V1(SignFileOptions),
     /// Current V2 file-signing options.
-    V2(SignFileV2Options),
+    V2(Box<SignFileV2Options>),
 }
 
 impl Default for VersionedFileSignOptions {
     fn default() -> Self {
-        Self::V2(SignFileV2Options::default())
+        Self::V2(Box::new(SignFileV2Options::default()))
     }
 }
 
@@ -224,7 +224,7 @@ pub enum VersionedFileVerifyResult {
     /// Legacy V1 single-signer verification output.
     V1(VerifyResult),
     /// Algorithm-aware V2 aggregate file-verification output.
-    V2(FileVerificationV2),
+    V2(Box<FileVerificationV2>),
 }
 
 impl VersionedFileVerifyResult {
@@ -586,7 +586,7 @@ impl SignatureClient {
                     ..Default::default()
                 };
                 self.verify_file_v2_with_context(file, Some(&defaults), context)
-                    .map(VersionedFileVerifyResult::V2)
+                    .map(|result| VersionedFileVerifyResult::V2(Box::new(result)))
             }
             (false, Some(VersionedFileVerifyOptions::V2(options))) => self
                 .verify_file_v2_with_context(file, Some(options), context)
