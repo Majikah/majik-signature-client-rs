@@ -8,14 +8,15 @@
 use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
 use majik_signature::core::signature::SignatureHandlerRegistry;
+use majik_signature::protocol::v1::signature::MajikSignature as MajikSignatureV1;
 use majik_signature::protocol::v2::types::{IntegrityResultV2, MultiSigEnvelopeV2JSON};
 use majik_signature::{
-    CanSignResultV2, EnvelopeInfoV2, EnvelopeInputV2, ExpectedSignerInput, ExpectedSignerV2,
-    FileVerificationV2, MajikSignature as SignatureCore, MajikSignatureRecordInput,
-    MajikSignatureRecordV2, MajikSignatureV2JSON, SealInfoV2, SignFileDetachedV2Result,
-    SignFileV2Options, SignFileV2Result, SignOptions, SignOptionsV2, SignatoriesFilterV2,
-    SignatoriesResultV2, SignerKeyEntry, VerificationOutput, VerificationResultV2,
-    VerifyFileV2Options,
+    CanSignResultV2, EnvelopeInfoV2, EnvelopeInput, EnvelopeInputV2, ExpectedSignerInput,
+    ExpectedSignerV2, FileVerificationV2, MajikSignature as SignatureCore,
+    MajikSignatureRecordInput, MajikSignatureRecordV2, MajikSignatureV2JSON, SealInfoV2,
+    SignAndEmbedResult, SignDetachedResult, SignFileDetachedV2Result, SignFileV2Options,
+    SignFileV2Result, SignOptions, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2,
+    SignerKeyEntry, VerificationOutput, VerificationResultV2, VerifyFileV2Options,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -24,8 +25,9 @@ use crate::client::SignatureClient;
 use crate::contacts::majik_contact::MajikContact;
 use crate::error::{Result, SignatureClientError};
 use crate::events::{SigOnlyEvent, VerifyEventPayload};
-use crate::logs::{HistoryStatus, HistoryType, LogEnvelope};
-use crate::signing::{OpContext, OpNote, SigInput, SignEventPayload, VerifyResult};
+use crate::files::{SignDetachedFileOptions, SignFileOptions};
+use crate::logs::{HistorySource, HistoryStatus, HistoryType, LogEnvelope};
+use crate::signing::{OpContext, OpNote, SigInput, SignEventPayload, VerifyResult, VerifyTarget};
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
 /// keys and are never selected implicitly.
@@ -111,6 +113,135 @@ pub enum VersionedSignOptions {
 impl Default for VersionedSignOptions {
     fn default() -> Self {
         Self::V2(None)
+    }
+}
+
+/// Embedded-file signing options for the version-neutral client facade.
+#[derive(Debug, Clone)]
+pub enum VersionedFileSignOptions {
+    /// Explicit legacy V1 file-signing options.
+    V1(SignFileOptions),
+    /// Current V2 file-signing options.
+    V2(SignFileV2Options),
+}
+
+impl Default for VersionedFileSignOptions {
+    fn default() -> Self {
+        Self::V2(SignFileV2Options::default())
+    }
+}
+
+/// Detached-file signing options for the version-neutral client facade.
+#[derive(Debug, Clone)]
+pub enum VersionedDetachedFileSignOptions {
+    /// Explicit legacy V1 detached-file options.
+    V1(SignDetachedFileOptions),
+    /// Current V2 detached-file options.
+    V2(SignFileV2Options),
+}
+
+impl Default for VersionedDetachedFileSignOptions {
+    fn default() -> Self {
+        Self::V2(SignFileV2Options::default())
+    }
+}
+
+/// Version-tagged result of embedded file signing.
+#[derive(Debug, Clone)]
+pub enum VersionedFileSignResult {
+    /// Legacy V1 embedded-file result.
+    V1(SignAndEmbedResult),
+    /// Algorithm-agile V2 embedded-file result.
+    V2(SignFileV2Result),
+}
+
+impl VersionedFileSignResult {
+    /// Wire protocol version of the produced file.
+    pub fn protocol_version(&self) -> u8 {
+        match self {
+            Self::V1(_) => 1,
+            Self::V2(_) => 2,
+        }
+    }
+
+    /// File bytes after the selected protocol's signature was embedded.
+    pub fn blob(&self) -> &[u8] {
+        match self {
+            Self::V1(result) => &result.blob,
+            Self::V2(result) => &result.blob,
+        }
+    }
+}
+
+/// Version-tagged result of detached-file signing.
+#[derive(Debug, Clone)]
+pub enum VersionedDetachedFileSignResult {
+    /// Legacy V1 detached-file result.
+    V1(SignDetachedResult),
+    /// Algorithm-agile V2 detached-file result.
+    V2(SignFileDetachedV2Result),
+}
+
+impl VersionedDetachedFileSignResult {
+    /// Wire protocol version of the produced detached evidence.
+    pub fn protocol_version(&self) -> u8 {
+        match self {
+            Self::V1(_) => 1,
+            Self::V2(_) => 2,
+        }
+    }
+
+    /// Clean file bytes that were signed; the detached envelope is carried separately.
+    pub fn blob(&self) -> &[u8] {
+        match self {
+            Self::V1(result) => &result.blob,
+            Self::V2(result) => &result.blob,
+        }
+    }
+}
+
+/// Trusted-signer and verification options for the versioned file facade.
+#[derive(Clone)]
+pub enum VersionedFileVerifyOptions<'a> {
+    /// Legacy V1 signer resolution and expiry options.
+    V1(VerifyTarget<'a>),
+    /// Algorithm-aware V2 verification options.
+    V2(VerifyFileV2Options),
+}
+
+/// Detached envelope input with an explicit wire version.
+#[derive(Debug, Clone)]
+pub enum VersionedFileEnvelopeInput {
+    /// Legacy V1 envelope, JSON, or MJKSIG bytes.
+    V1(EnvelopeInput),
+    /// Algorithm-aware V2 envelope or MJKSIG bytes.
+    V2(EnvelopeInputV2),
+}
+
+/// Result of embedded or detached file verification through the versioned facade.
+#[derive(Debug, Clone)]
+pub enum VersionedFileVerifyResult {
+    /// Legacy V1 single-signer verification output.
+    V1(VerifyResult),
+    /// Algorithm-aware V2 aggregate file-verification output.
+    V2(FileVerificationV2),
+}
+
+impl VersionedFileVerifyResult {
+    /// Whether the selected protocol's verification result is valid.
+    pub fn is_valid(&self) -> bool {
+        match self {
+            Self::V1(result) => result.result.valid,
+            Self::V2(result) => result.valid,
+        }
+    }
+
+    /// Wire protocol version of the verified record.
+    pub fn protocol_version(&self) -> u8 {
+        match self {
+            Self::V1(_) => 1,
+            Self::V2(_) => 2,
+        }
     }
 }
 
@@ -379,6 +510,143 @@ impl SignatureClient {
             (MajikSignatureRecordInput::V2(_), ExpectedSignerInput::V1(_)) => {
                 Err(SignatureClientError::Invalid(
                     "V2 signature records require an algorithm-tagged V2 trusted signer.".into(),
+                ))
+            }
+        }
+    }
+
+    /// Sign and embed a file using V2 by default or an explicit legacy V1 override.
+    ///
+    /// This is the non-breaking counterpart to the TypeScript client's protocolVersion
+    /// option. Existing `sign_file` and `sign_file_v2` methods remain available.
+    pub fn sign_file_versioned(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedFileSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedFileSignResult> {
+        match options.cloned().unwrap_or_default() {
+            VersionedFileSignOptions::V1(options) => self
+                .sign_file(file, &options, context)
+                .map(VersionedFileSignResult::V1),
+            VersionedFileSignOptions::V2(options) => self
+                .sign_file_v2(file, &options, context)
+                .map(VersionedFileSignResult::V2),
+        }
+    }
+
+    /// Create detached file evidence using V2 by default or an explicit V1 override.
+    pub fn sign_file_detached_versioned(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedDetachedFileSignOptions>,
+        context: &OpContext,
+    ) -> Result<VersionedDetachedFileSignResult> {
+        match options.cloned().unwrap_or_default() {
+            VersionedDetachedFileSignOptions::V1(options) => self
+                .sign_file_detached(file, &options, context)
+                .map(VersionedDetachedFileSignResult::V1),
+            VersionedDetachedFileSignOptions::V2(options) => self
+                .sign_file_detached_v2(file, &options, context)
+                .map(VersionedDetachedFileSignResult::V2),
+        }
+    }
+
+    /// Verify an embedded file by detecting its wire version.
+    ///
+    /// V1 records use the existing compatibility verifier. Otherwise the V2
+    /// verifier is selected. With no explicit options, both paths verify using
+    /// embedded self-asserted keys; supply independent trusted keys when signer
+    /// identity must be established.
+    pub fn verify_file_versioned(
+        &mut self,
+        file: &[u8],
+        options: Option<&VersionedFileVerifyOptions<'_>>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let mime_type = match options {
+            Some(VersionedFileVerifyOptions::V1(target)) => target.mime_type,
+            Some(VersionedFileVerifyOptions::V2(options)) => options.mime_type.as_deref(),
+            None => None,
+        };
+        let is_v1 = MajikSignatureV1::extract_from(file, mime_type)
+            .map(|records| !records.is_empty())
+            .unwrap_or(false);
+
+        match (is_v1, options) {
+            (true, None) => self
+                .verify_file(file, &VerifyTarget::default(), context.source)
+                .map(VersionedFileVerifyResult::V1),
+            (true, Some(VersionedFileVerifyOptions::V1(target))) => self
+                .verify_file(file, target, context.source)
+                .map(VersionedFileVerifyResult::V1),
+            (false, None) => {
+                let defaults = VerifyFileV2Options {
+                    allow_embedded_signers: true,
+                    ..Default::default()
+                };
+                self.verify_file_v2_with_context(file, Some(&defaults), context)
+                    .map(VersionedFileVerifyResult::V2)
+            }
+            (false, Some(VersionedFileVerifyOptions::V2(options))) => self
+                .verify_file_v2_with_context(file, Some(options), context)
+                .map(VersionedFileVerifyResult::V2),
+            (true, Some(VersionedFileVerifyOptions::V2(_))) => {
+                Err(SignatureClientError::Invalid(
+                    "Embedded V1 file requires V1 verification options.".into(),
+                ))
+            }
+            (false, Some(VersionedFileVerifyOptions::V1(_))) => {
+                Err(SignatureClientError::Invalid(
+                    "Embedded V2 file requires V2 verification options.".into(),
+                ))
+            }
+        }
+    }
+
+    /// Verify detached evidence using an explicitly versioned envelope input.
+    ///
+    /// The envelope's version selects the verifier. When options are omitted,
+    /// embedded signer keys are used as self-asserted verification inputs.
+    pub fn verify_file_detached_versioned(
+        &mut self,
+        file: &[u8],
+        envelope: &VersionedFileEnvelopeInput,
+        options: Option<&VersionedFileVerifyOptions<'_>>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        match (envelope, options) {
+            (VersionedFileEnvelopeInput::V1(envelope), None) => self
+                .verify_file_detached(
+                    file,
+                    envelope.clone(),
+                    &VerifyTarget::default(),
+                    context.source,
+                )
+                .map(VersionedFileVerifyResult::V1),
+            (VersionedFileEnvelopeInput::V1(envelope), Some(VersionedFileVerifyOptions::V1(target))) => {
+                self.verify_file_detached(file, envelope.clone(), target, context.source)
+                    .map(VersionedFileVerifyResult::V1)
+            }
+            (VersionedFileEnvelopeInput::V2(envelope), None) => {
+                let defaults = VerifyFileV2Options {
+                    allow_embedded_signers: true,
+                    ..Default::default()
+                };
+                self.verify_file_detached_v2_with_context(file, envelope, Some(&defaults), context)
+                    .map(VersionedFileVerifyResult::V2)
+            }
+            (VersionedFileEnvelopeInput::V2(envelope), Some(VersionedFileVerifyOptions::V2(options))) => self
+                .verify_file_detached_v2_with_context(file, envelope, Some(options), context)
+                .map(VersionedFileVerifyResult::V2),
+            (VersionedFileEnvelopeInput::V1(_), Some(VersionedFileVerifyOptions::V2(_))) => {
+                Err(SignatureClientError::Invalid(
+                    "V1 detached evidence requires V1 verification options.".into(),
+                ))
+            }
+            (VersionedFileEnvelopeInput::V2(_), Some(VersionedFileVerifyOptions::V1(_))) => {
+                Err(SignatureClientError::Invalid(
+                    "V2 detached evidence requires V2 verification options.".into(),
                 ))
             }
         }
