@@ -2925,7 +2925,7 @@ mod tests {
         }
 
         let detached_v1_options =
-            VersionedDetachedFileSignOptions::V1(Box::new(SignDetachedFileOptions::default()));
+            VersionedDetachedFileSignOptions::V1(Box::default());
         let detached_v1 = client
             .sign_file_detached_versioned(file, Some(&detached_v1_options), &context)
             .expect("explicit V1 detached signing should succeed");
