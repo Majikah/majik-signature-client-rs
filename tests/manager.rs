@@ -490,3 +490,24 @@ fn contact_manager_json_migrates_legacy_v1_contacts_to_v2() {
     assert_eq!(contact.id, "legacy-contact");
     assert!(contact.keys.iter().any(|entry| entry.id == "pq:ml-kem-768"));
 }
+
+
+#[test]
+fn contact_card_json_import_rejects_duplicate_object_keys() {
+    let duplicate = r#"{
+        "schemaVersion": 2,
+        "schemaVersion": 2,
+        "id": "card",
+        "label": "Alice",
+        "fingerprint": "fingerprint",
+        "keys": [],
+        "publicKeyBase64": "",
+        "mlKey": "",
+        "edPublicKeyBase64": "",
+        "mlDsaPublicKeyBase64": ""
+    }"#;
+
+    let error = majik_signature_client::contacts::codec::contact_from_card_json(duplicate)
+        .expect_err("duplicate contact-card keys must be rejected");
+    assert!(error.to_string().contains("duplicate JSON object key"));
+}
