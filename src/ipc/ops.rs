@@ -813,7 +813,7 @@ pub fn sign_session_file(
         message: dto.message,
     };
 
-    let result = c.sign_session_file(&file.bytes, &options, &a.ctx.to_ctx())?;
+    let result = c.sign_session_file_v1(&file.bytes, &options, &a.ctx.to_ctx())?;
     Ok(SessionSignedDto {
         signature: result.signature.to_json(),
         handler: result.handler,
@@ -857,7 +857,7 @@ pub fn batch_sign_files(
         }
     }
     let opts = sign_file_options(c, &a.options, None)?;
-    let results = c.batch_sign_files(&batch, &opts, &a.ctx.to_ctx())?;
+    let results = c.batch_sign_files_v1(&batch, &opts, &a.ctx.to_ctx())?;
     for r in results {
         let target = join_output_dir(&a.output_dir, &r.path).map(|p| OutputTarget {
             path: Some(p),
