@@ -2865,6 +2865,24 @@ mod tests {
             .expect("V1 contact content verification should succeed");
         assert_eq!(content_contact_v1.protocol_version(), 1);
         assert!(content_contact_v1.is_valid());
+        {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("test account should be active");
+            let mut external_verifier = SignatureClient::in_memory();
+            let key_result = external_verifier
+                .verify_versioned_with_key(
+                    content,
+                    &signed_content_v1.signature,
+                    key,
+                    None,
+                    &context,
+                )
+                .expect("V1 caller-key content verification should succeed");
+            assert_eq!(key_result.protocol_version(), 1);
+            assert!(key_result.is_valid());
+        }
 
         let contact_result = client
             .verify_file_versioned_for_contact(signed_v2.blob(), "local-v2-contact", None, &context)
@@ -2937,6 +2955,24 @@ mod tests {
                 unreachable!("explicit V1 detached options must select V1")
             }
         };
+        {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("test account should be active");
+            let mut external_verifier = SignatureClient::in_memory();
+            let key_result = external_verifier
+                .verify_file_detached_versioned_with_key(
+                    detached_v1.blob(),
+                    &detached_v1_envelope,
+                    key,
+                    None,
+                    &context,
+                )
+                .expect("V1 detached caller-key verification should succeed");
+            assert_eq!(key_result.protocol_version(), 1);
+            assert!(key_result.is_valid());
+        }
         let detached_v1_account = client
             .verify_file_detached_versioned_for_account(
                 detached_v1.blob(),
@@ -2967,6 +3003,18 @@ mod tests {
         let signed_v1 = client
             .sign_file_versioned(file, Some(&v1_options), &context)
             .expect("legacy V1 file signing should succeed");
+        {
+            let key = client
+                .keys()
+                .get_active_account_key()
+                .expect("test account should be active");
+            let mut external_verifier = SignatureClient::in_memory();
+            let key_result = external_verifier
+                .verify_file_versioned_with_key(signed_v1.blob(), key, None, &context)
+                .expect("V1 caller-key file verification should succeed");
+            assert_eq!(key_result.protocol_version(), 1);
+            assert!(key_result.is_valid());
+        }
         let account_v1 = client
             .verify_file_versioned_for_account(signed_v1.blob(), None, None, &context)
             .expect("V1 account verification should succeed");
