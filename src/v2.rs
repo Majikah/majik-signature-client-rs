@@ -590,7 +590,7 @@ impl SignatureClient {
             }
             (false, Some(VersionedFileVerifyOptions::V2(options))) => self
                 .verify_file_v2_with_context(file, Some(options), context)
-                .map(VersionedFileVerifyResult::V2),
+                .map(|result| VersionedFileVerifyResult::V2(Box::new(result))),
             (true, Some(VersionedFileVerifyOptions::V2(_))) => Err(SignatureClientError::Invalid(
                 "Embedded V1 file requires V1 verification options.".into(),
             )),
@@ -632,14 +632,14 @@ impl SignatureClient {
                     ..Default::default()
                 };
                 self.verify_file_detached_v2_with_context(file, envelope, Some(&defaults), context)
-                    .map(VersionedFileVerifyResult::V2)
+                    .map(|result| VersionedFileVerifyResult::V2(Box::new(result)))
             }
             (
                 VersionedFileEnvelopeInput::V2(envelope),
                 Some(VersionedFileVerifyOptions::V2(options)),
             ) => self
                 .verify_file_detached_v2_with_context(file, envelope, Some(options), context)
-                .map(VersionedFileVerifyResult::V2),
+                .map(|result| VersionedFileVerifyResult::V2(Box::new(result))),
             (VersionedFileEnvelopeInput::V1(_), Some(VersionedFileVerifyOptions::V2(_))) => {
                 Err(SignatureClientError::Invalid(
                     "V1 detached evidence requires V1 verification options.".into(),
