@@ -124,7 +124,7 @@ Versioned options/result models exposed by the crate include `VersionedSignOptio
 
 V2 client operations include:
 
-- Batch: `batch_sign_files_v2`, `batch_verify_files`.
+- Batch: `batch_sign_files(...)` and `batch_sign_files_v2(...)` are V2; `batch_sign_files_v1(...)` is the explicit legacy V1 operation. `batch_verify_files` dispatches mixed embedded versions.
 - MJKSMAP: `sign_batch_detached_v2`, `sign_batch_detached_v2_stream`, `verify_files_from_v2_mjksmap`, `verify_files_from_v2_mjksmap_stream`, `summarize_v2_batch_verification`.
 - Envelope inspection: `get_v2_envelope`, `get_v2_envelope_info`, `get_v2_allowlist`, `get_v2_signatories`, `get_v2_all_signatories`, `get_v2_issuer`, `get_v2_chain_anchors`, `v2_file_handlers`.
 - Signing state: `can_sign_v2`, `is_v2_multi_sig`, `has_v2_signature`, `is_v2_signed`.
@@ -137,7 +137,8 @@ Batch verification accepts mixed embedded V1/V2 files, preserves input order, su
 
 ### 4.4 SignRoom sessions and timestamps
 
-- `sign_session_file_v2(...)` / `verify_session_file_v2(...)` handle session-bound detached signing and verification.
+- `sign_session_file(...)` and `sign_session_file_v2(...)` use the V2 session protocol; `sign_session_file_v1(...)` is the explicit legacy V1 flow.
+- `verify_session_file_v2(...)` verifies V2 session-bound detached evidence.
 - `sign_tsa_v2(...)` / `verify_tsa_v2(...)` handle V2 timestamp-authority records.
 - The V1 compatibility TSA workflow is exposed through `begin_sign_file_with_tsa`, `complete_sign_file_with_tsa`, `begin_sign_file_detached_with_tsa`, `complete_sign_file_detached_with_tsa`, and `cancel_pending_tsa`.
 
@@ -148,7 +149,7 @@ The client does not issue SignRoom authorization challenges or consume one-time 
 The V1-specific signing implementations remain available under explicit `*_v1` names:
 
 - Content: `sign_v1`, `sign_and_serialize_v1`, `sign_to_json_v1`, `sign_text_v1`, `sign_and_detach_v1`, and `sign_content_v1`.
-- Buffered files: `sign_file_v1`, `sign_file_detached_v1`, and `resign_file_v1`.
+- Buffered files and specialized workflows: `sign_file_v1`, `sign_file_detached_v1`, `resign_file_v1`, `sign_session_file_v1`, and `batch_sign_files_v1`.
 
 These methods use V1 record/envelope models such as `MajikSignature`, `MajikSignatureJSON`, `SignFileOptions`, and `SignDetachedFileOptions`. They are the migration path for applications that need to continue creating legacy fixed-field V1 signatures.
 
@@ -157,7 +158,7 @@ The older unsuffixed verification methods remain V1-specific because they accept
 - Content: `verify`, `verify_with_account`, `verify_with_contact`, `verify_content`, `verify_text`, `verify_detached`, `verify_batch`, `deserialize_signature`, and `get_signature_metadata`.
 - Files: `verify_file`, `verify_file_detached`, `verify_file_all_signatures`, `verify_file_detached_all_signatures`, `verify_file_chain`, `verify_file_detached_chain`, `verify_file_revisions`, `verify_file_revisions_detached`, `extract_signature`, `strip_signature`, `is_file_signed`, `get_allowlist`, `can_sign`, `is_multi_sig`, `get_signatories`, `get_signed_signatories`, `get_pending_signatories`, `get_all_signatories`, `get_issuer`, `get_envelope_info`, `seal`, `verify_seal`, `get_seal_info`, `is_sealed`, and `get_file_signature_info`.
 
-Other legacy file workflows such as `sign_session_file`, `batch_sign_files`, and the V1 TSA methods remain explicitly V1-specific. Use the version-dispatched verification methods for V2 records. Do not pass a V2 JSON record into a V1-only verification method.
+The two-step V1 TSA workflows (`begin_sign_file_with_tsa`, `complete_sign_file_with_tsa`, `begin_sign_file_detached_with_tsa`, `complete_sign_file_detached_with_tsa`, and `cancel_pending_tsa`) remain V1-specific. Use the version-dispatched verification methods for V2 records. Do not pass a V2 JSON record into a V1-only verification method.
 ## 6. Native-path streaming
 
 The `streaming` module is for native files that should not be loaded into a large in-memory byte vector.
@@ -172,6 +173,8 @@ The `streaming` module is for native files that should not be loaded into a larg
 - `StreamingDetachedSignResult` / `StreamingEmbeddedSignResult` — operation results.
 
 ### Methods
+
+The current native-path single-file signing methods below still use the V1 envelope and V1 option types. They are specialized V1 compatibility APIs; the V2-default behavior of buffered `sign_file`/`sign_file_detached` does not imply that these native-path methods emit V2. The core has V2 reader-based signing and V2 streaming batch operations, but this client does not yet provide a V2 format-aware native-path single-file embed/detach equivalent.
 
 - `sign_file_detached_stream`
 - `sign_file_detached_stream_with_prior`
