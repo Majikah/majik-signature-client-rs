@@ -460,6 +460,28 @@ fn v2_file_algorithms_for_signer(
         }))
 }
 
+fn v2_detached_algorithms_for_signer(
+    envelope: &EnvelopeInputV2,
+    signer_id: &str,
+) -> Result<Option<Vec<String>>> {
+    let envelope = match envelope {
+        EnvelopeInputV2::Json(value) => value.as_ref().clone(),
+        EnvelopeInputV2::Envelope(value) => value.to_json(),
+        EnvelopeInputV2::Mjksig(bytes) => MajikSignatureEnvelopeV2::from_mjksig(bytes)?.to_json(),
+    };
+    Ok(envelope
+        .signatures
+        .iter()
+        .find(|signature| signature.signer_id == signer_id)
+        .map(|signature| {
+            signature
+                .signatures
+                .iter()
+                .map(|entry| entry.alg.clone())
+                .collect()
+        }))
+}
+
 fn record_v2_sign_history(
     client: &mut SignatureClient,
     signature: &MajikSignatureV2JSON,
@@ -842,6 +864,166 @@ impl SignatureClient {
             (false, Some(VersionedFileVerifyOptions::V1(_))) => Err(SignatureClientError::Invalid(
                 "Embedded V2 file requires V2 verification options.".into(),
             )),
+        }
+    }
+
+    /// Verify detached V1 or V2 evidence using a caller-held Majik Key.
+    pub fn verify_file_detached_versioned_with_key(
+        &mut self,
+        file: &[u8],
+        envelope: &VersionedFileEnvelopeInput,
+        key: &MajikKey,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let signer_id = key.fingerprint().to_string();
+        let expected_v1 = MajikSignatureV1::public_keys_from_majik_key(key)?;
+        let expected_v2 = match envelope {
+            VersionedFileEnvelopeInput::V1(_) => None,
+            VersionedFileEnvelopeInput::V2(envelope) => {
+                let algorithms = v2_detached_algorithms_for_signer(envelope, &signer_id)?;
+                Some(Self::expected_signer_v2_from_key(key, algorithms.as_deref())?)
+            }
+        };
+        self.verify_file_detached_versioned_with_resolved_signer(
+            file,
+            envelope,
+            &signer_id,
+            &expected_v1,
+            expected_v2,
+            options,
+            context,
+        )
+    }
+
+    /// Verify detached V1 or V2 evidence using one locally stored account.
+    ///
+    /// When account_id is omitted, the active account is used.
+    pub fn verify_file_detached_versioned_for_account(
+        &mut self,
+        file: &[u8],
+        envelope: &VersionedFileEnvelopeInput,
+        account_id: Option<&str>,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let id = self.resolve_account_id(account_id)?;
+        let (signer_id, expected_v1, expected_v2) = {
+            let key = self.keys.key_manager().get(&id).ok_or_else(|| {
+                SignatureClientError::Invalid(format!("Account not found in keystore: {id}"))
+            })?;
+            let signer_id = key.fingerprint().to_string();
+            let expected_v2 = match envelope {
+                VersionedFileEnvelopeInput::V1(_) => None,
+                VersionedFileEnvelopeInput::V2(envelope) => {
+                    let algorithms = v2_detached_algorithms_for_signer(envelope, &signer_id)?;
+                    Some(Self::expected_signer_v2_from_key(key, algorithms.as_deref())?)
+                }
+            };
+            (
+                signer_id,
+                MajikSignatureV1::public_keys_from_majik_key(key)?,
+                expected_v2,
+            )
+        };
+        self.verify_file_detached_versioned_with_resolved_signer(
+            file,
+            envelope,
+            &signer_id,
+            &expected_v1,
+            expected_v2,
+            options,
+            context,
+        )
+    }
+
+    /// Verify detached V1 or V2 evidence using one saved contact.
+    pub fn verify_file_detached_versioned_for_contact(
+        &mut self,
+        file: &[u8],
+        envelope: &VersionedFileEnvelopeInput,
+        contact_id: &str,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let (signer_id, expected_v1, expected_v2) = {
+            let contacts = self.shared.lock_contacts()?;
+            let contact = contacts.get_contact(contact_id).ok_or_else(|| {
+                SignatureClientError::Invalid(format!("Contact not found: {contact_id}"))
+            })?;
+            let signer_id = contact.fingerprint().to_string();
+            let expected_v2 = match envelope {
+                VersionedFileEnvelopeInput::V1(_) => None,
+                VersionedFileEnvelopeInput::V2(envelope) => {
+                    let algorithms = v2_detached_algorithms_for_signer(envelope, &signer_id)?;
+                    Some(contact_expected_signer(contact, algorithms.as_deref())?)
+                }
+            };
+            (
+                signer_id,
+                Self::contact_to_public_keys(contact)?,
+                expected_v2,
+            )
+        };
+        self.verify_file_detached_versioned_with_resolved_signer(
+            file,
+            envelope,
+            &signer_id,
+            &expected_v1,
+            expected_v2,
+            options,
+            context,
+        )
+    }
+
+    fn verify_file_detached_versioned_with_resolved_signer(
+        &mut self,
+        file: &[u8],
+        envelope: &VersionedFileEnvelopeInput,
+        signer_id: &str,
+        expected_v1: &MajikSignerPublicKeys,
+        expected_v2: Option<ExpectedSignerV2>,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+    ) -> Result<VersionedFileVerifyResult> {
+        let mime_type = options.and_then(|value| value.mime_type.as_deref());
+        match envelope {
+            VersionedFileEnvelopeInput::V1(envelope) => {
+                let target = VerifyTarget {
+                    public_keys: Some(expected_v1),
+                    expected_signer_id: Some(signer_id),
+                    mime_type,
+                    now: options.and_then(|value| value.now),
+                    ..Default::default()
+                };
+                self.verify_file_detached(file, envelope.clone(), &target, context.source)
+                    .map(VersionedFileVerifyResult::V1)
+            }
+            VersionedFileEnvelopeInput::V2(envelope) => {
+                let expected_v2 = expected_v2.ok_or_else(|| {
+                    SignatureClientError::Invalid(
+                        "A V2 trusted signer descriptor is required for V2 detached verification."
+                            .into(),
+                    )
+                })?;
+                let mut verify_options = options.cloned().unwrap_or_default();
+                let signers = verify_options.expected_signers.get_or_insert_with(Vec::new);
+                if let Some(existing) = signers
+                    .iter_mut()
+                    .find(|entry| entry.signer_id == expected_v2.signer_id)
+                {
+                    *existing = expected_v2;
+                } else {
+                    signers.push(expected_v2);
+                }
+                self.verify_file_detached_v2_with_context(
+                    file,
+                    envelope,
+                    Some(&verify_options),
+                    context,
+                )
+                .map(|result| VersionedFileVerifyResult::V2(Box::new(result)))
+            }
         }
     }
 
