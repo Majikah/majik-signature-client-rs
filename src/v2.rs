@@ -1,9 +1,10 @@
 //! V2-first client operations for the algorithm-agile Majik Signature protocol.
 //!
-//! The legacy methods in `signing` and `files` remain bound to the V1 record
-//! implementation for compatibility. This module exposes the current V2
-//! record, trusted-signer, file-envelope and integrity operations without
-//! flattening algorithm IDs or tagged hashes into the legacy V1 shape.
+//! The unsuffixed content and buffered-file signing methods are implemented
+//! here and default to V2. The explicit `*_v1` methods remain available for
+//! legacy records. This module also exposes version-dispatched verification
+//! and lower-level V2 record, trusted-signer, file-envelope and integrity
+//! operations without flattening algorithm IDs or tagged hashes into V1 shapes.
 
 use jiff::Timestamp;
 use majik_key::{KeyId, MajikKey};
