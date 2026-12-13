@@ -2414,6 +2414,112 @@ mod tests {
     }
 
     #[test]
+    fn versioned_file_verification_resolves_account_key_and_contact() {
+        use base64::engine::general_purpose::STANDARD;
+        use base64::Engine as _;
+        use crate::contacts::majik_contact::{MajikContactData, X25519RawKey};
+        use majik_key::MnemonicLanguage;
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let context = OpContext::default();
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("V2 local verification"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+        let key = client
+            .keys()
+            .get_active_account_key()
+            .expect("test account should be active")
+            .clone();
+
+        let file = b"V2 local signer verification";
+        let signed_v2 = client
+            .sign_file_versioned(file, None, &context)
+            .expect("V2 file signing should succeed");
+
+        let account_result = client
+            .verify_file_versioned_for_account(signed_v2.blob(), None, None, &context)
+            .expect("V2 account verification should succeed");
+        assert_eq!(account_result.protocol_version(), 2);
+        assert!(account_result.is_valid());
+
+        let key_result = client
+            .verify_file_versioned_with_key(signed_v2.blob(), &key, None, &context)
+            .expect("V2 caller-key verification should succeed");
+        assert_eq!(key_result.protocol_version(), 2);
+        assert!(key_result.is_valid());
+
+        let contact = MajikContact::new(MajikContactData {
+            id: "local-v2-contact".into(),
+            public_key: X25519RawKey::new(
+                key.get_public_key(KeyId::X25519)
+                    .expect("X25519 public key should exist"),
+            ),
+            fingerprint: key.fingerprint().to_string(),
+            ml_key: STANDARD.encode(
+                key.get_public_key(KeyId::MlKem768)
+                    .expect("ML-KEM public key should exist"),
+            ),
+            meta: None,
+            majikah_registered: None,
+            ed_public_key_base64: Some(STANDARD.encode(
+                key.get_public_key(KeyId::Ed25519)
+                    .expect("Ed25519 public key should exist"),
+            )),
+            ml_dsa_public_key_base64: Some(STANDARD.encode(
+                key.get_public_key(KeyId::MlDsa87)
+                    .expect("ML-DSA public key should exist"),
+            )),
+        })
+        .expect("test contact should be valid");
+        client
+            .add_contact(contact)
+            .expect("test contact should be stored");
+        let contact_result = client
+            .verify_file_versioned_for_contact(
+                signed_v2.blob(),
+                "local-v2-contact",
+                None,
+                &context,
+            )
+            .expect("V2 contact verification should succeed");
+        assert_eq!(contact_result.protocol_version(), 2);
+        assert!(contact_result.is_valid());
+
+        let v1_options = VersionedFileSignOptions::V1(SignFileOptions {
+            mime_type: Some("text/plain".into()),
+            ..Default::default()
+        });
+        let signed_v1 = client
+            .sign_file_versioned(file, Some(&v1_options), &context)
+            .expect("legacy V1 file signing should succeed");
+        let account_v1 = client
+            .verify_file_versioned_for_account(signed_v1.blob(), None, None, &context)
+            .expect("V1 account verification should succeed");
+        assert_eq!(account_v1.protocol_version(), 1);
+        assert!(account_v1.is_valid());
+        let contact_v1 = client
+            .verify_file_versioned_for_contact(
+                signed_v1.blob(),
+                "local-v2-contact",
+                None,
+                &context,
+            )
+            .expect("V1 contact verification should succeed");
+        assert_eq!(contact_v1.protocol_version(), 1);
+        assert!(contact_v1.is_valid());
+    }
+
+    #[test]
     fn versioned_file_facade_defaults_to_v2_and_dispatches_explicit_v1() {
         use majik_key::MnemonicLanguage;
 
