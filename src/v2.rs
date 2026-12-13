@@ -2562,6 +2562,44 @@ mod tests {
     }
 
     #[test]
+    fn unsuffixed_detached_batch_signing_defaults_to_v2() {
+        use majik_key::MnemonicLanguage;
+        use majik_signature::{BatchFileInputV2, BatchSignResultV2};
+
+        const MNEMONIC: &str =
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        const PASSPHRASE: &str = "correct horse battery staple";
+        let mut client = SignatureClient::in_memory();
+        client
+            .keys_mut()
+            .create_account(
+                MNEMONIC,
+                PASSPHRASE,
+                Some("V2 detached batch signing"),
+                None,
+                MnemonicLanguage::En,
+            )
+            .expect("test account should be created");
+
+        let files = [BatchFileInputV2 {
+            path: "evidence.txt".into(),
+            blob: b"V2 detached batch signing".to_vec(),
+            mime_type: Some("text/plain".into()),
+        }];
+        let result = client
+            .sign_batch_detached(&files, None, &OpContext::default())
+            .expect("unsuffixed detached batch signing should default to V2");
+        match result {
+            BatchSignResultV2::Map { map_blob, .. } => assert!(!map_blob.is_empty()),
+            BatchSignResultV2::Separate { signatures, .. } => {
+                assert_eq!(signatures.len(), 1);
+                assert!(!signatures[0].blob.is_empty());
+            }
+        }
+    }
+
+
+    #[test]
     fn batch_file_verification_dispatches_versions_and_isolates_failures() {
         use majik_key::MnemonicLanguage;
 
