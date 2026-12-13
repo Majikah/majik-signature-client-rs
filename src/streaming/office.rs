@@ -292,6 +292,53 @@ fn validate_zip_directory(source: &OpenedStreamFile) -> Result<()> {
             "ZIP central directory extends beyond the end record".into(),
         ));
     }
+
+    // Scan the raw central-directory records before ZipArchive builds its name index.
+    // Some ZIP readers collapse duplicate names during indexing, which would otherwise
+    // make a duplicate-entry archive appear canonicalizable when it is not.
+    let directory_len = usize::try_from(directory_size).map_err(|_| {
+        SignatureClientError::Invalid("ZIP central directory size is unsupported".into())
+    })?;
+    let directory = read_zip_at(source, directory_offset, directory_len)?;
+    let mut seen_names = HashSet::with_capacity(entry_count as usize);
+    let mut cursor = 0usize;
+    for _ in 0..entry_count {
+        let fixed_end = cursor.checked_add(46).ok_or_else(|| {
+            SignatureClientError::Invalid("ZIP central-directory offset overflowed".into())
+        })?;
+        if fixed_end > directory.len() || u32_at(&directory, cursor) != 0x0201_4b50 {
+            return Err(SignatureClientError::Invalid(
+                "ZIP central directory contains an invalid or truncated entry".into(),
+            ));
+        }
+
+        let name_len = u16_at(&directory, cursor + 28) as usize;
+        let extra_len = u16_at(&directory, cursor + 30) as usize;
+        let comment_len = u16_at(&directory, cursor + 32) as usize;
+        let entry_len = 46usize
+            .checked_add(name_len)
+            .and_then(|length| length.checked_add(extra_len))
+            .and_then(|length| length.checked_add(comment_len))
+            .ok_or_else(|| {
+                SignatureClientError::Invalid("ZIP central-directory entry size overflowed".into())
+            })?;
+        let entry_end = cursor.checked_add(entry_len).ok_or_else(|| {
+            SignatureClientError::Invalid("ZIP central-directory offset overflowed".into())
+        })?;
+        if entry_end > directory.len() {
+            return Err(SignatureClientError::Invalid(
+                "ZIP central-directory entry is truncated".into(),
+            ));
+        }
+
+        let name = decode_name(&directory[cursor + 46..cursor + 46 + name_len]);
+        if !seen_names.insert(name.clone()) {
+            return Err(SignatureClientError::Invalid(format!(
+                "Office ZIP archive contains duplicate entry name: {name}"
+            )));
+        }
+        cursor = entry_end;
+    }
     Ok(())
 }
 
