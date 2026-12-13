@@ -10,7 +10,7 @@ The crate release version and the signature protocol version are different conce
 - **Protocol V1** is the legacy Majik Signature record/envelope generation.
 - **Protocol V2** is the current algorithm-agile generation.
 
-Both protocol generations remain supported by this client. The versioned facade defaults to V2; its `Versioned*Options::V1(...)` variants explicitly request V1. The older unsuffixed `sign`, `verify`, `sign_file`, and `sign_file_detached` methods remain V1-specific compatibility APIs with V1 types. Prefer `*_versioned` or explicit `*_v2` methods in new code.
+Both protocol generations remain supported. In 2.0.0, the unsuffixed content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signing methods default to V2. The default profile is Ed25519 + ML-DSA-87; V2 option and registry models can select other registered signature algorithms. Use explicit `*_v1` methods or `Versioned*Options::V1(...)` variants when creating legacy V1 records. The older unsuffixed verification methods that accept V1-only models—such as `verify` and `verify_file`—remain V1-specific. Use `verify_versioned` and `verify_file_versioned` to verify either protocol generation. Detached versioned verification requires an explicitly tagged V1 or V2 envelope input.
 
 ## 2. Main entry point
 

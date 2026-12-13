@@ -11,12 +11,16 @@
 
 **Majik Signature Client** is the synchronous Rust application layer for [Majik Signature](https://github.com/Majikah/majik-signature-rs). It composes the Majik Key account client with signature-aware contacts, file operations, encrypted stamps, history, preferences, backups, and native-path streaming.
 
-The main entry point is `SignatureClient`. It owns a `KeyClient<SigHooks>` and exposes it through `keys()` / `keys_mut()`; Rust composition is used instead of inheritance.
+Version **2.0.0** makes protocol V2 the default for new content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signatures. It preserves explicit V1 signing paths and version-dispatched verification for both protocol generations.
+
+The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` and exposes it through `keys()` / `keys_mut()`.
 
 ## Install
 
+> **Release status:** This README documents the unreleased `2.0.0` source line. The latest published crate currently shown on docs.rs is `1.5.1`; it does not include the V2-default API described here. The command below will work once `2.0.0` is published.
+
 ```sh
-cargo add majik-signature-client
+cargo add majik-signature-client --version 2.0.0
 ```
 
 Or declare it in `Cargo.toml`:
@@ -89,8 +93,8 @@ There are two independent version numbers:
 - **Crate version** (for example, `2.0.0`) versions this Rust library's public API and package.
 - **Signature protocol version** (V1 or V2) identifies the signature record and wire format being processed.
 
-The crate supports both protocol generations. The normal unsuffixed content, buffered-file, batch, and SignRoom session signing methods now use V2:
- 
+The crate supports both protocol generations. In 2.0.0, the normal unsuffixed content, buffered-file, batch, SignRoom session, and detached MJKSMAP signing methods use V2:
+
 - `sign(..., None, ...)`, `sign_text(..., None, ...)`, `sign_content(...)`, `sign_and_serialize(...)`, `sign_to_json(...)`, and `sign_and_detach(...)` create or serialize V2 records using the default Ed25519 + ML-DSA-87 profile.
 - `sign_file(..., None, ...)` and `sign_file_detached(..., None, ...)` create V2 file records/envelopes.
 - `batch_sign_files(...)` and `sign_session_file(...)` use the V2 client batch and SignRoom session APIs.
@@ -102,6 +106,7 @@ The crate supports both protocol generations. The normal unsuffixed content, buf
 - The older unsuffixed verification functions such as `verify` and `verify_file` are still V1-specific; use version-dispatched verification for V2 records.
 
 `sign_versioned` and the `*_versioned` file methods remain available as explicit version-dispatch entry points. See [API_REFERENCE.md](API_REFERENCE.md) for the method map and migration notes.
+
 ## Choose the right file API
 
 | Need | Use | Memory behavior |
