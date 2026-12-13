@@ -35,11 +35,7 @@ This example creates an ephemeral client, generates a mnemonic, creates and unlo
 ```rust
 use std::error::Error;
 
-use majik_signature_client::{
-    majik_key_client::MnemonicLanguage,
-    OpContext,
-    SignatureClient,
-};
+use majik_signature_client::{majik_key_client::MnemonicLanguage, OpContext, SignatureClient};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut client = SignatureClient::in_memory();
