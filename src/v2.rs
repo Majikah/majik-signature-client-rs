@@ -167,6 +167,57 @@ fn record_v2_sign_history(
     Ok(())
 }
 
+fn record_v2_file_verification_history(
+    client: &mut SignatureClient,
+    verification: &FileVerificationV2,
+    context: &OpContext,
+    detached: bool,
+) {
+    let envelope = verification.envelope.as_ref();
+    let digest = verification
+        .results
+        .first()
+        .and_then(|entry| entry.verification.content_hash.clone())
+        .or_else(|| {
+            envelope
+                .and_then(|value| value.signatures.first())
+                .map(|signature| signature.content_hash.clone())
+        });
+
+    let Some(digest) = digest else {
+        return;
+    };
+
+    let reference = format!("{}:{}", digest.alg, digest.hash);
+    let mut note = OpNote::new(&reference, HistoryType::Verify, context.source);
+    note.status = if verification.valid {
+        HistoryStatus::Success
+    } else {
+        HistoryStatus::Failed
+    };
+    note.valid = Some(verification.valid);
+    note.detached = detached;
+    note.sealed = if detached {
+        envelope.is_some_and(|value| value.seal.is_some())
+    } else {
+        !verification.seal_integrity.valid
+            || envelope.is_some_and(|value| value.seal.is_some())
+    };
+    note.tsa = envelope.is_some_and(|value| {
+        value.signatures.iter().any(|signature| signature.tsa.is_some())
+    });
+    note.digest_algorithm = Some(digest.alg.clone());
+    note.digest_entry = Some(digest.clone());
+
+    let fingerprint = client.active_fingerprint();
+    client.note_history(
+        fingerprint.as_deref(),
+        note,
+        &digest.hash,
+        None,
+    );
+}
+
 impl SignatureClient {
     /// Derive a V2 trusted-signer descriptor from a caller-held Majik Key.
     ///
@@ -430,25 +481,57 @@ impl SignatureClient {
 
     /// Verify detached V2 evidence against independently trusted signers.
     pub fn verify_file_detached_v2(
-        &self,
+        &mut self,
         file: &[u8],
         envelope: &EnvelopeInputV2,
         options: Option<&VerifyFileV2Options>,
     ) -> Result<FileVerificationV2> {
-        Ok(SignatureCore::verify_file_detached(
-            file, envelope, options,
-        )?)
+        self.verify_file_detached_v2_with_context(
+            file,
+            envelope,
+            options,
+            &OpContext::default(),
+        )
+    }
+
+    /// Verify detached V2 evidence and record the aggregate verification outcome.
+    pub fn verify_file_detached_v2_with_context(
+        &mut self,
+        file: &[u8],
+        envelope: &EnvelopeInputV2,
+        options: Option<&VerifyFileV2Options>,
+        ctx: &OpContext,
+    ) -> Result<FileVerificationV2> {
+        let verified = SignatureCore::verify_file_detached(file, envelope, options)
+            .map_err(SignatureClientError::from);
+        let result = self.report("verifyFileDetachedV2", verified)?;
+        record_v2_file_verification_history(self, &result, ctx, true);
+        Ok(result)
     }
 
     /// Verify an embedded V2 file. Supply trusted expected signers wherever
     /// identity must be independently established; enabling embedded signer
     /// keys only verifies against self-asserted keys.
     pub fn verify_file_v2(
-        &self,
+        &mut self,
         file: &[u8],
         options: Option<&VerifyFileV2Options>,
     ) -> Result<FileVerificationV2> {
-        Ok(SignatureCore::verify_file(file, options)?)
+        self.verify_file_v2_with_context(file, options, &OpContext::default())
+    }
+
+    /// Verify an embedded V2 file and record its algorithm-tagged verification history.
+    pub fn verify_file_v2_with_context(
+        &mut self,
+        file: &[u8],
+        options: Option<&VerifyFileV2Options>,
+        ctx: &OpContext,
+    ) -> Result<FileVerificationV2> {
+        let verified =
+            SignatureCore::verify_file(file, options).map_err(SignatureClientError::from);
+        let result = self.report("verifyFileV2", verified)?;
+        record_v2_file_verification_history(self, &result, ctx, false);
+        Ok(result)
     }
 
     /// Read a V2 envelope without verifying its signatures or establishing signer trust.
