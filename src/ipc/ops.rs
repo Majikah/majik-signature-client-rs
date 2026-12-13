@@ -900,7 +900,7 @@ pub fn batch_sign_files(
 pub fn begin_sign_file_with_tsa(c: &mut SignatureClient, a: SignFileArgs) -> Result<TsaBeginDto> {
     let file = a.input.load()?;
     let opts = sign_file_options(c, &a.options, file.mime_type.as_deref())?;
-    let (token, request) = c.begin_sign_file_with_tsa(&file.bytes, &opts, &a.ctx.to_ctx())?;
+    let (token, request) = c.begin_sign_file_with_tsa_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(TsaBeginDto {
         token,
         tsa_request: request,
@@ -913,7 +913,7 @@ pub fn complete_sign_file_with_tsa(
     timestamp: MajikTimestamp,
     output: Option<&OutputTarget>,
 ) -> Result<SignedFileDto> {
-    let done = c.complete_sign_file_with_tsa(token, timestamp)?;
+    let done = c.complete_sign_file_with_tsa_v1(token, timestamp)?;
     let mime = done
         .signature
         .content_type()
@@ -934,7 +934,7 @@ pub fn begin_sign_file_detached_with_tsa(
     let file = a.input.load()?;
     let opts = detached_options(c, &a.options, file.mime_type.as_deref())?;
     let (token, request) =
-        c.begin_sign_file_detached_with_tsa(&file.bytes, &opts, &a.ctx.to_ctx())?;
+        c.begin_sign_file_detached_with_tsa_v1(&file.bytes, &opts, &a.ctx.to_ctx())?;
     Ok(TsaBeginDto {
         token,
         tsa_request: request,
@@ -947,7 +947,7 @@ pub fn complete_sign_file_detached_with_tsa(
     timestamp: MajikTimestamp,
     output: Option<&OutputTarget>,
 ) -> Result<DetachedSignedDto> {
-    let done = c.complete_sign_file_detached_with_tsa(token, timestamp)?;
+    let done = c.complete_sign_file_detached_with_tsa_v1(token, timestamp)?;
     Ok(DetachedSignedDto {
         envelope: deliver(done.envelope.to_mjksig_bytes().into_mjksig()?, output)?,
         stripped: None,
@@ -1350,7 +1350,7 @@ pub fn sign_batch_detached(
         mode: Some(mode),
         continue_on_error: a.options.continue_on_error,
     };
-    let result = c.sign_batch_detached(&files, &options, &a.ctx.to_ctx())?;
+    let result = c.sign_batch_detached_v1(&files, &options, &a.ctx.to_ctx())?;
     match result {
         BatchSignResult::Map {
             map_blob,
@@ -1403,7 +1403,7 @@ pub fn cosign_mjks_map(c: &mut SignatureClient, a: CosignArgs) -> Result<CosignD
         valid_until: a.valid_until,
         continue_on_error: a.continue_on_error,
     };
-    let r = c.cosign_mjks_map(map, &files, &options, &a.ctx.to_ctx())?;
+    let r = c.cosign_mjks_map_v1(map, &files, &options, &a.ctx.to_ctx())?;
     Ok(CosignDto {
         map: deliver(r.map_blob, a.output.as_ref())?,
         failures: failures(&r.failures),
