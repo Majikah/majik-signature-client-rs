@@ -131,7 +131,6 @@ impl MajikSignatureStamp {
             ));
         }
         let identity = options.identity;
-        let plaintext_size = options.data.len() as u64;
         let requested_mime_type = options.mime_type.clone();
         let mut file_options =
             MajikFileCreateOptions::new(options.data, identity.fingerprint.clone(), identity);
@@ -140,7 +139,8 @@ impl MajikSignatureStamp {
         file_options.id = options.id;
         let v4_context = V4RecordContext::from_options(&file_options);
 
-        let created = extract_primary_created_container(MajikFile::create(file_options)?, v4_context)?;
+        let created =
+            extract_primary_created_container(MajikFile::create(file_options)?, v4_context)?;
         let now = now_iso();
         let mime_type = created.file_json.mime_type.clone().or(requested_mime_type);
         let size_bytes = created.file_json.size_original;
