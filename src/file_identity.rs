@@ -28,7 +28,9 @@ use crate::error::{Result, SignatureClientError};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MajikFileRecordJson {
     pub id: String,
+    #[serde(default)]
     pub schema_version: u32,
+    #[serde(default)]
     pub kind: String,
     pub user_id: String,
     pub original_name: Option<String>,
@@ -37,8 +39,11 @@ pub struct MajikFileRecordJson {
     pub size_stored: u64,
     pub file_hash: String,
     pub encryption_iv: String,
+    #[serde(default)]
     pub participants: Vec<String>,
+    #[serde(default = "default_kem_alg")]
     pub kem_alg: String,
+    #[serde(default = "default_cipher_alg")]
     pub cipher_alg: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compression_level: Option<i32>,
@@ -47,6 +52,14 @@ pub struct MajikFileRecordJson {
     pub timestamp: Option<String>,
     pub last_update: Option<String>,
     pub signature: Option<String>,
+}
+
+fn default_kem_alg() -> String {
+    DEFAULT_KEM_ALG.to_string()
+}
+
+fn default_cipher_alg() -> String {
+    DEFAULT_CIPHER_ALG.to_string()
 }
 
 impl From<MajikFileJson> for MajikFileRecordJson {
