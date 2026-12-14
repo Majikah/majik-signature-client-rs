@@ -498,7 +498,7 @@ fn resolve_v2_signers(
                     .ok_or_else(|| invalid(format!("Account not found: {account_id}")))?;
                 SignerRefV2::Key(key)
             }
-            VersionedSignerRefDto::Expected(expected) => SignerRefV2::Expected(expected.clone())
+            VersionedSignerRefDto::Expected(expected) => SignerRefV2::Expected(expected.clone()),
         });
     }
 
