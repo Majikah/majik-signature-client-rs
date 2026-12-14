@@ -12,15 +12,14 @@ use jiff::Timestamp;
 use majik_signature::core::hash::streaming::hash_reader_with_algorithm;
 use majik_signature::protocol::v2::envelope::MajikSignatureEnvelopeV2;
 use majik_signature::protocol::v2::types::{
-    FileVersionV2, FileVersionV2Input, IntegrityResultV2, MajikTimestampV2,
-    MultiSigEnvelopeV2JSON, VerificationResultV2,
+    FileVersionV2, FileVersionV2Input, IntegrityResultV2, MajikTimestampV2, MultiSigEnvelopeV2JSON,
+    VerificationResultV2,
 };
 use majik_signature::{
     parse_embedded_envelope_payload_v2, serialize_embedded_cbor_payload_v2,
-    EmbeddedEnvelopePayloadV2, EnvelopeAlgorithmRuleV2, EnvelopeInputV2,
-    EnvelopePolicyOptionsV2, EnvelopeSignerRuleV2, ExpectedSignerV2,
-    FileSignatureVerificationV2, FileVerificationV2, HashAlgorithmId, MajikHash,
-    MajikSignatureRecordV2, SignFileV2Options, SignOptionsV2,
+    EmbeddedEnvelopePayloadV2, EnvelopeAlgorithmRuleV2, EnvelopeInputV2, EnvelopePolicyOptionsV2,
+    EnvelopeSignerRuleV2, ExpectedSignerV2, FileSignatureVerificationV2, FileVerificationV2,
+    HashAlgorithmId, MajikHash, MajikSignatureRecordV2, SignFileV2Options, SignOptionsV2,
     VerificationKeySourceV2, VerifyFileV2Options,
 };
 
@@ -140,12 +139,11 @@ fn parse_v2_embedded_payload(payload: &str) -> Result<MajikSignatureEnvelopeV2> 
             logical_version: 2,
             value,
         } => {
-            let json: MultiSigEnvelopeV2JSON =
-                serde_json::from_value(value).map_err(|error| {
-                    SignatureClientError::Invalid(format!(
-                        "Embedded V2 envelope JSON is malformed: {error}"
-                    ))
-                })?;
+            let json: MultiSigEnvelopeV2JSON = serde_json::from_value(value).map_err(|error| {
+                SignatureClientError::Invalid(format!(
+                    "Embedded V2 envelope JSON is malformed: {error}"
+                ))
+            })?;
             Ok(MajikSignatureEnvelopeV2::from_json(json)?)
         }
         EmbeddedEnvelopePayloadV2::Cbor {
@@ -154,12 +152,10 @@ fn parse_v2_embedded_payload(payload: &str) -> Result<MajikSignatureEnvelopeV2> 
             ..
         } => Ok(MajikSignatureEnvelopeV2::from_cbor(&bytes)?),
         EmbeddedEnvelopePayloadV2::Json {
-            logical_version: 1,
-            ..
+            logical_version: 1, ..
         }
         | EmbeddedEnvelopePayloadV2::Cbor {
-            logical_version: 1,
-            ..
+            logical_version: 1, ..
         } => {
             let legacy = parse_embedded_envelope(payload)?;
             Ok(MajikSignatureEnvelopeV2::from_legacy_json(
@@ -172,9 +168,7 @@ fn parse_v2_embedded_payload(payload: &str) -> Result<MajikSignatureEnvelopeV2> 
     }
 }
 
-fn parse_plan_envelope_v2(
-    plan: &RewritePlan,
-) -> Result<Option<MajikSignatureEnvelopeV2>> {
+fn parse_plan_envelope_v2(plan: &RewritePlan) -> Result<Option<MajikSignatureEnvelopeV2>> {
     plan.envelope_payload
         .as_deref()
         .map(parse_v2_embedded_payload)
@@ -183,13 +177,9 @@ fn parse_plan_envelope_v2(
 
 fn resolve_v2_envelope_input(input: &EnvelopeInputV2) -> Result<MajikSignatureEnvelopeV2> {
     match input {
-        EnvelopeInputV2::Json(value) => {
-            Ok(MajikSignatureEnvelopeV2::from_json((**value).clone())?)
-        }
+        EnvelopeInputV2::Json(value) => Ok(MajikSignatureEnvelopeV2::from_json((**value).clone())?),
         EnvelopeInputV2::Envelope(value) => Ok((**value).clone()),
-        EnvelopeInputV2::Mjksig(bytes) => {
-            Ok(MajikSignatureEnvelopeV2::from_mjksig(bytes)?)
-        }
+        EnvelopeInputV2::Mjksig(bytes) => Ok(MajikSignatureEnvelopeV2::from_mjksig(bytes)?),
     }
 }
 
@@ -230,7 +220,9 @@ fn validate_v2_existing_envelope(envelope: &MajikSignatureEnvelopeV2) -> Result<
             return Err(SignatureClientError::Invalid(format!(
                 "Existing V2 signature commitment for signer {} is invalid: {}",
                 record.signer_id(),
-                result.reason.unwrap_or_else(|| "verification failed".into())
+                result
+                    .reason
+                    .unwrap_or_else(|| "verification failed".into())
             )));
         }
     }
@@ -255,10 +247,7 @@ fn build_v2_file_version_input(
     let expected_previous_hash = versions
         .last()
         .map(|entry| {
-            MajikSignatureEnvelopeV2::hash_file_version_entry(
-                entry,
-                Some(content_hash.alg()),
-            )
+            MajikSignatureEnvelopeV2::hash_file_version_entry(entry, Some(content_hash.alg()))
         })
         .transpose()?
         .map(|hash| hash.to_json());
@@ -367,8 +356,10 @@ fn sign_v2_plan(
 
             let mut envelope = original_envelope.clone();
             if envelope.signatures().is_empty() && envelope.policy().is_none() {
-                let policy = options.policy.clone().unwrap_or_else(|| {
-                    EnvelopePolicyOptionsV2 {
+                let policy = options
+                    .policy
+                    .clone()
+                    .unwrap_or_else(|| EnvelopePolicyOptionsV2 {
                         signers: options
                             .expected_signers
                             .as_ref()
@@ -378,8 +369,7 @@ fn sign_v2_plan(
                             })
                             .unwrap_or(EnvelopeSignerRuleV2::Open),
                         algorithms: EnvelopeAlgorithmRuleV2::Issuer,
-                    }
-                });
+                    });
                 envelope = envelope.with_policy(policy, key.fingerprint())?;
             } else if options.policy.is_some()
                 || options
@@ -407,8 +397,7 @@ fn sign_v2_plan(
             };
             let allowlist_hash = match envelope.policy() {
                 Some(policy)
-                    if policy.version == 0
-                        && policy.issuer_signer_id == expected.signer_id =>
+                    if policy.version == 0 && policy.issuer_signer_id == expected.signer_id =>
                 {
                     match &policy.signers {
                         EnvelopeSignerRuleV2::Allowlist { allowed_signers } => {
@@ -447,14 +436,15 @@ fn sign_v2_plan(
                 created_by: version_input.created_by.clone(),
                 message: version_input.message.clone(),
             });
-            let version_chain_hash = MajikSignatureEnvelopeV2::hash_file_version_chain(
-                &chain,
-                Some(hash_algorithm),
-            )?;
+            let version_chain_hash =
+                MajikSignatureEnvelopeV2::hash_file_version_chain(&chain, Some(hash_algorithm))?;
             let sign_options = SignOptionsV2 {
                 algorithms: Some(algorithms.clone()),
                 hash_algorithm: Some(hash_algorithm),
-                content_type: options.content_type.clone().or_else(|| Some(mime_type.clone())),
+                content_type: options
+                    .content_type
+                    .clone()
+                    .or_else(|| Some(mime_type.clone())),
                 timestamp: Some(timestamp),
                 valid_until: options.valid_until.clone(),
                 allowlist_hash,
@@ -464,19 +454,14 @@ fn sign_v2_plan(
             };
 
             let mut reader = RewrittenFileReader::new(source.try_clone_file()?, plan)?;
-            let mut signature = run_with_hash_options(
-                stream,
-                total,
-                true,
-                |hash_options| {
-                    MajikSignatureRecordV2::sign_reader_with_options(
-                        &mut reader,
-                        key,
-                        Some(&sign_options),
-                        hash_options,
-                    )
-                },
-            )?;
+            let mut signature = run_with_hash_options(stream, total, true, |hash_options| {
+                MajikSignatureRecordV2::sign_reader_with_options(
+                    &mut reader,
+                    key,
+                    Some(&sign_options),
+                    hash_options,
+                )
+            })?;
             if !signature.content_hash()?.equals(&content_hash) {
                 return Err(SignatureClientError::Invalid(
                     "The source changed between the V2 pre-hash and signing passes.".into(),
@@ -491,8 +476,7 @@ fn sign_v2_plan(
             Ok((signature, envelope))
         },
     );
-    let ((signature, envelope), signing_context) =
-        client.report("signFileStreamV2", signed)?;
+    let ((signature, envelope), signing_context) = client.report("signFileStreamV2", signed)?;
     source.ensure_unchanged()?;
     Ok((signature, envelope, signing_context.fingerprint))
 }
@@ -547,12 +531,7 @@ fn verify_one_v2_reader(
         plan.canonical_len()?,
         with_progress,
         |hash_options| {
-            signature.verify_reader_with_options(
-                &mut reader,
-                &expected,
-                now,
-                hash_options,
-            )
+            signature.verify_reader_with_options(&mut reader, &expected, now, hash_options)
         },
     )
 }
@@ -572,7 +551,10 @@ fn verify_v2_envelope_stream(
             ));
         }
         for signer in signers {
-            if trusted.insert(signer.signer_id.clone(), signer.clone()).is_some() {
+            if trusted
+                .insert(signer.signer_id.clone(), signer.clone())
+                .is_some()
+            {
                 return Err(SignatureClientError::Invalid(
                     "Duplicate expected signer fingerprint.".into(),
                 ));
@@ -588,19 +570,12 @@ fn verify_v2_envelope_stream(
     let mut file_content_reason: Option<String> = None;
     let latest_bytes_match = if let Some(latest) = versions.last() {
         let expected = MajikHash::from_json(&latest.content_hash)?;
-        let actual = hash_plan_v2(
-            source,
-            plan,
-            stream,
-            expected.alg(),
-            true,
-        )?;
+        let actual = hash_plan_v2(source, plan, stream, expected.alg(), true)?;
         let matches = expected.equals(&actual);
         if !matches {
             file_content_valid = false;
-            file_content_reason = Some(
-                "Latest file bytes do not match the final fileVersions content hash.".into(),
-            );
+            file_content_reason =
+                Some("Latest file bytes do not match the final fileVersions content hash.".into());
         }
         matches
     } else {
@@ -708,10 +683,7 @@ fn verify_v2_envelope_stream(
                     record.signer_id()
                 ));
             }
-            if revision_aware
-                && !latest_bytes_match
-                && revision_version == latest_version
-            {
+            if revision_aware && !latest_bytes_match && revision_version == latest_version {
                 verification.valid = false;
                 verification.reason = file_content_reason.clone();
             }
@@ -734,9 +706,8 @@ fn verify_v2_envelope_stream(
 
     if revision_aware && !latest_revision_signature_found {
         file_content_valid = false;
-        file_content_reason.get_or_insert_with(|| {
-            "No signature matches the latest file revision".into()
-        });
+        file_content_reason
+            .get_or_insert_with(|| "No signature matches the latest file revision".into());
     }
 
     let policy_integrity = envelope.verify_policy_integrity();
@@ -818,8 +789,7 @@ fn copy_source_segment_v2(
 
     while remaining > 0 {
         options.check_cancelled()?;
-        let wanted = usize::try_from(remaining.min(buffer.len() as u64))
-            .unwrap_or(buffer.len());
+        let wanted = usize::try_from(remaining.min(buffer.len() as u64)).unwrap_or(buffer.len());
         let count = file.read(&mut buffer[..wanted]).map_err(|error| {
             file_error(
                 "fileUnreadable",
@@ -857,9 +827,9 @@ fn copy_source_segment_v2(
         written = written
             .checked_add(count as u64)
             .ok_or_else(|| SignatureClientError::Invalid("Copied byte count overflowed".into()))?;
-        *processed = processed
-            .checked_add(count as u64)
-            .ok_or_else(|| SignatureClientError::Invalid("Progress byte count overflowed".into()))?;
+        *processed = processed.checked_add(count as u64).ok_or_else(|| {
+            SignatureClientError::Invalid("Progress byte count overflowed".into())
+        })?;
         report_stream_progress(options, *processed, total)?;
     }
     Ok(written)
@@ -936,8 +906,7 @@ fn write_rewritten_and_check_v2(
     let actual = hash.finalize()?;
     if !actual.equals(expected_hash) {
         return Err(SignatureClientError::Invalid(
-            "The source changed after it was signed. No output was published; please retry."
-                .into(),
+            "The source changed after it was signed. No output was published; please retry.".into(),
         ));
     }
     if plan.handler == "WAV" {
@@ -985,14 +954,10 @@ impl SignatureClient {
         overwrite: bool,
     ) -> Result<StreamingEmbeddedSignResultV2> {
         stream.validate()?;
-        let source = OpenedStreamFile::open(input_path, options.mime_type.as_deref())?;
+        let mut source = OpenedStreamFile::open(input_path, options.mime_type.as_deref())?;
         ensure_distinct_paths(source.path(), output_path.as_ref())?;
         validate_stream_input_size(&source, stream)?;
-        let plan = build_rewrite_plan_v2(
-            &source,
-            stream.cancellation,
-            options.force_fallback,
-        )?;
+        let plan = build_rewrite_plan_v2(&source, stream.cancellation, options.force_fallback)?;
         ensure_embedded_v2_handler(&plan)?;
         if plan.has_mp4_moov && !plan.mp4_moov_after_mdat {
             return Err(SignatureClientError::Invalid(
@@ -1004,8 +969,7 @@ impl SignatureClient {
         let (signature, envelope, fingerprint) =
             sign_v2_plan(self, &source, &plan, options, context, stream, None)?;
         source.ensure_unchanged()?;
-        let embedded_payload =
-            serialize_embedded_cbor_payload_v2(&envelope.to_cbor()?)?;
+        let embedded_payload = serialize_embedded_cbor_payload_v2(&envelope.to_cbor()?)?;
         if embedded_payload.len() as u64 > MAX_EMBEDDED_ENVELOPE_BYTES {
             return Err(file_error(
                 "fileTooLarge",
@@ -1037,14 +1001,7 @@ impl SignatureClient {
             })?
         };
         source.ensure_unchanged()?;
-        emit_v2_sign_result(
-            self,
-            &signature,
-            &envelope,
-            &fingerprint,
-            context,
-            false,
-        )?;
+        emit_v2_sign_result(self, &signature, &envelope, &fingerprint, context, false)?;
 
         Ok(StreamingEmbeddedSignResultV2 {
             signature,
@@ -1132,16 +1089,11 @@ impl SignatureClient {
         let source = OpenedStreamFile::open(input_path, options.mime_type.as_deref())?;
         ensure_distinct_paths(source.path(), envelope_output_path)?;
         validate_stream_input_size(&source, stream)?;
-        let plan = build_rewrite_plan_v2(
-            &source,
-            stream.cancellation,
-            options.force_fallback,
-        )?;
+        let plan = build_rewrite_plan_v2(&source, stream.cancellation, options.force_fallback)?;
         let (signature, envelope, fingerprint) =
             sign_v2_plan(self, &source, &plan, options, context, stream, tsa)?;
 
-        let verified =
-            verify_one_v2_reader(&signature, &source, &plan, stream, None, false)?;
+        let verified = verify_one_v2_reader(&signature, &source, &plan, stream, None, false)?;
         if !verified.valid {
             return Err(SignatureClientError::Invalid(
                 "The source changed while it was being signed; no detached V2 sidecar was written."
@@ -1157,14 +1109,7 @@ impl SignatureClient {
             ));
         }
         let output = write_atomic_bytes(envelope_output_path, &envelope_bytes, overwrite)?;
-        emit_v2_sign_result(
-            self,
-            &signature,
-            &envelope,
-            &fingerprint,
-            context,
-            true,
-        )?;
+        emit_v2_sign_result(self, &signature, &envelope, &fingerprint, context, true)?;
 
         Ok(StreamingDetachedSignResultV2 {
             signature,
@@ -1197,11 +1142,7 @@ impl SignatureClient {
         stream.validate()?;
         let source = OpenedStreamFile::open(input_path, options.mime_type.as_deref())?;
         validate_stream_input_size(&source, stream)?;
-        let plan = build_rewrite_plan_v2(
-            &source,
-            stream.cancellation,
-            options.force_fallback,
-        )?;
+        let plan = build_rewrite_plan_v2(&source, stream.cancellation, options.force_fallback)?;
         ensure_embedded_v2_handler(&plan)?;
         let envelope =
             parse_plan_envelope_v2(&plan)?.unwrap_or_else(MajikSignatureEnvelopeV2::empty);
@@ -1229,11 +1170,7 @@ impl SignatureClient {
         let source = OpenedStreamFile::open(input_path, options.mime_type.as_deref())?;
         ensure_distinct_paths(source.path(), envelope_path.as_ref())?;
         validate_stream_input_size(&source, stream)?;
-        let plan = build_rewrite_plan_v2(
-            &source,
-            stream.cancellation,
-            options.force_fallback,
-        )?;
+        let plan = build_rewrite_plan_v2(&source, stream.cancellation, options.force_fallback)?;
         let envelope_bytes = read_small_envelope(envelope_path.as_ref())?;
         let envelope = MajikSignatureEnvelopeV2::from_mjksig(&envelope_bytes)?;
         let result = verify_v2_envelope_stream(&envelope, &source, &plan, options, stream)?;
@@ -1301,12 +1238,7 @@ mod tests {
 
         let mut verify_stream = StreamingFileOptions::default();
         let verification = client
-            .verify_file_embedded_stream_v2(
-                &signed,
-                None,
-                &context,
-                &mut verify_stream,
-            )
+            .verify_file_embedded_stream_v2(&signed, None, &context, &mut verify_stream)
             .expect("verify V2 embedded file");
         assert!(verification.valid, "{:?}", verification.reason);
         assert!(verification.revision_aware);
@@ -1346,13 +1278,7 @@ mod tests {
 
         let mut verify_stream = StreamingFileOptions::default();
         let verification = client
-            .verify_file_detached_stream_v2(
-                &source,
-                &sidecar,
-                None,
-                &context,
-                &mut verify_stream,
-            )
+            .verify_file_detached_stream_v2(&source, &sidecar, None, &context, &mut verify_stream)
             .expect("verify V2 detached file");
         assert!(verification.valid, "{:?}", verification.reason);
 
@@ -1362,14 +1288,10 @@ mod tests {
 
     #[test]
     fn algorithm_agile_v2_streaming_hash_is_not_hard_coded_to_sha256() {
-        let source = std::env::temp_dir().join(format!(
-            "majik-v2-hash-source-{}.bin",
-            uuid::Uuid::new_v4()
-        ));
-        let signed = std::env::temp_dir().join(format!(
-            "majik-v2-hash-signed-{}.bin",
-            uuid::Uuid::new_v4()
-        ));
+        let source =
+            std::env::temp_dir().join(format!("majik-v2-hash-source-{}.bin", uuid::Uuid::new_v4()));
+        let signed =
+            std::env::temp_dir().join(format!("majik-v2-hash-signed-{}.bin", uuid::Uuid::new_v4()));
         std::fs::write(&source, b"algorithm-agile native stream").unwrap();
 
         let mut client = test_client();
@@ -1380,14 +1302,7 @@ mod tests {
         };
         let mut stream = StreamingFileOptions::default();
         let result = client
-            .sign_file_embedded_stream_v2(
-                &source,
-                &signed,
-                &options,
-                &context,
-                &mut stream,
-                false,
-            )
+            .sign_file_embedded_stream_v2(&source, &signed, &options, &context, &mut stream, false)
             .expect("sign V2 file with SHA3-512");
         assert_eq!(result.signature.to_json().content_hash.alg, "hash:sha3-512");
 
