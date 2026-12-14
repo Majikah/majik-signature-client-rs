@@ -118,10 +118,14 @@ fn apply_envelope(
                 Some(reference_id),
                 None,
             )?;
-            let file_json = sealed
-                .file_json
-                .map(serde_json::to_value)
-                .transpose()?;
+            let file_json = match sealed.file_json {
+                Some(metadata) => Some(serde_json::to_value(metadata)?),
+                None => Some(serde_json::json!({
+                    "format": "MJKB",
+                    "formatVersion": sealed.format_version,
+                    "recordId": sealed.record_id,
+                })),
+            };
             Ok((Some(sealed.data_base64), file_json))
         }
     }
