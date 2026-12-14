@@ -1,8 +1,9 @@
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use majik_file::{
-    MajikFile, MajikFileCreateOptions, MajikFileCreationResult, MajikFileFormatVersion,
-    MajikFileV4, MjkbV4DistributionMode,
+    MajikFile, MajikFileCreateOptions, MajikFileCreationResult, MajikFileDecryptIdentity,
+    MajikFileFormatVersion, MajikFileV4, MjkbV4DistributionMode, DEFAULT_CIPHER_ALG,
+    DEFAULT_KEM_ALG, FILE_KIND, FILE_SCHEMA_VERSION,
 };
 use majik_key::{MajikKey, MajikKeyCreateOptions, MnemonicLanguage};
 use majik_signature_client::file_identity::{
@@ -53,12 +54,69 @@ fn log_envelopes_create_v4_and_round_trip() {
 
     assert_eq!(envelope.format_version, 4);
     assert!(!envelope.record_id.is_empty());
-    assert!(envelope.file_json.is_none());
 
     let binary = BASE64
         .decode(&envelope.data_base64)
         .expect("decode envelope bytes");
     assert_eq!(binary.get(4), Some(&4));
+    let metadata = MajikFileV4::inspect(&binary).expect("inspect V4 metadata");
+    let file_json = &envelope.file_json;
+    assert_eq!(file_json.id, envelope.record_id);
+    assert_eq!(file_json.schema_version, FILE_SCHEMA_VERSION);
+    assert_eq!(file_json.kind, FILE_KIND);
+    assert_eq!(file_json.user_id, identity.fingerprint);
+    assert_eq!(file_json.original_name.as_deref(), Some("history.txt"));
+    assert_eq!(file_json.mime_type.as_deref(), Some("text/plain"));
+    assert_eq!(file_json.size_original, plaintext.len() as u64);
+    assert_eq!(file_json.size_stored, binary.len() as u64);
+    assert_eq!(
+        file_json.file_hash,
+        "f3df00bd41dceae05809a7baea27f226b411bb04f9c04916caa90e1e378931e4"
+    );
+    assert_eq!(
+        file_json.encryption_iv,
+        metadata
+            .encoded
+            .header
+            .nonce_base
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    );
+    assert_eq!(file_json.participants, vec![identity.public_key.clone()]);
+    assert_eq!(file_json.kem_alg, DEFAULT_KEM_ALG);
+    assert_eq!(file_json.cipher_alg, DEFAULT_CIPHER_ALG);
+    assert_eq!(
+        file_json.compression_alg.as_deref(),
+        metadata
+            .payload
+            .stream
+            .compression_applied
+            .then_some("zstd")
+    );
+    assert!(file_json.timestamp.is_some());
+    assert_eq!(file_json.timestamp, file_json.last_update);
+    assert!(file_json.signature.is_none());
+
+    let serialized = serde_json::to_value(file_json).expect("serialize MajikFile JSON");
+    assert_eq!(serialized["schema_version"], FILE_SCHEMA_VERSION);
+    assert_eq!(serialized["kind"], "file");
+    assert_eq!(serialized["user_id"], identity.fingerprint);
+    assert!(serialized.get("formatVersion").is_none());
+
+    // This is the TS MajikFile.fromJSON(..., binary) hydration path.
+    let mut restored_file = MajikFile::from_json(
+        file_json.clone().into(),
+        Some(binary.clone()),
+    )
+    .expect("restore V4 binary from the full JSON record");
+    restored_file
+        .decrypt_hydrate(MajikFileDecryptIdentity::from(&identity), None)
+        .expect("hydrate decrypted V4 file");
+    assert_eq!(restored_file.decrypted_file(), Some(plaintext.as_slice()));
+    restored_file.secure_lock();
+    assert!(!restored_file.has_decrypted_file());
+
     assert_eq!(
         decrypt_envelope(&envelope.data_base64, &identity).expect("decrypt envelope"),
         plaintext
@@ -82,14 +140,21 @@ fn stamps_create_v4_and_restore_legacy_v3_file_json() {
     .expect("create V4 stamp");
 
     let stamp_json = stamp.to_json();
-    assert!(stamp_json.file_json.is_none());
+    let stamp_file_json = stamp_json.file_json.as_ref().expect("full V4 fileJson");
+    assert_eq!(stamp_file_json.id, stamp.id());
+    assert_eq!(stamp_file_json.schema_version, FILE_SCHEMA_VERSION);
+    assert_eq!(stamp_file_json.kind, FILE_KIND);
+    assert_eq!(stamp_file_json.size_original, plaintext.len() as u64);
+    assert_eq!(stamp_file_json.file_hash, "2e9ac2c338bf4d87ce4eacdc75cc9e644d6e8473a19d2e5edcba293f377e23eb");
     assert_eq!(
         stamp.decrypt_content(&identity).expect("decrypt V4 stamp"),
         plaintext
     );
 
     let persisted = serde_json::to_value(&stamp_json).expect("serialize V4 stamp");
-    assert!(persisted.get("fileJson").is_none());
+    assert_eq!(persisted["fileJson"]["schema_version"], FILE_SCHEMA_VERSION);
+    assert_eq!(persisted["fileJson"]["kind"], "file");
+    assert_eq!(persisted["fileJson"]["id"], stamp.id());
     let restored_json: StampJson =
         serde_json::from_value(persisted).expect("restore V4 stamp JSON");
     let restored = MajikSignatureStamp::from_json(restored_json).expect("hydrate V4 stamp");
@@ -129,7 +194,7 @@ fn stamps_create_v4_and_restore_legacy_v3_file_json() {
             .last_update
             .clone()
             .unwrap_or_else(|| "2026-01-01T00:00:00.000Z".to_owned()),
-        file_json: Some(legacy_file_json),
+        file_json: Some(legacy_file_json.into()),
     };
     let serialized = serde_json::to_value(&legacy_stamp_json).expect("serialize legacy stamp");
     let restored_json: StampJson =
@@ -177,6 +242,15 @@ fn signroom_encrypts_one_shared_v4_container_for_all_pinned_recipients() {
     let metadata = MajikFileV4::inspect(&binary).expect("inspect V4 metadata");
     assert_eq!(metadata.payload.mode, MjkbV4DistributionMode::Shared);
     assert_eq!(metadata.payload.recipients.len(), 2);
+    assert_eq!(result.file_json.id, result.record_id);
+    assert_eq!(result.file_json.schema_version, FILE_SCHEMA_VERSION);
+    assert_eq!(result.file_json.kind, FILE_KIND);
+    assert_eq!(result.file_json.original_name.as_deref(), Some("contract.pdf"));
+    assert_eq!(result.file_json.mime_type.as_deref(), Some("application/pdf"));
+    assert_eq!(result.file_json.size_original, plaintext.len() as u64);
+    assert_eq!(result.file_json.size_stored, binary.len() as u64);
+    assert_eq!(result.file_json.participants.len(), 2);
+    assert_eq!(result.file_json.file_hash, "7fc11600538c631b69120525b37cd92f5187edc6f99354b4895063e6faf963c3");
     assert_eq!(result.original_name, "contract.pdf");
     assert_eq!(result.content_type, "application/pdf");
     assert_eq!(result.size_bytes, binary.len());
