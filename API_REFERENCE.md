@@ -273,6 +273,7 @@ Limits are enforced at the corresponding client boundary. They are not a promise
 The transport-agnostic `ipc::versioned` module adds an additive V2-default surface without changing the established V1-only operations in `ipc::ops`:
 
 - `sign_text_versioned` — V2-default text signing with an explicit V1 override.
+- `verify_text_versioned` — parses the record's declared version and verifies against a local account/contact, an explicit V2 trusted signer, or the record's self-asserted keys.
 - `sign_file_versioned` — V2-default embedded signing with V1 compatibility.
 - `sign_file_detached_versioned` — V2-default detached signing with V1 compatibility.
 - `verify_file_versioned` — embedded V1/V2 auto-detection, or detached verification when an envelope and explicit protocol version are supplied.
