@@ -8,8 +8,7 @@
 use majik_file::{
     array_to_base64, base64_to_array, deduplicate_recipients, MajikFile, MajikFileCreateOptions,
     MajikFileCreationResult, MajikFileDecryptIdentity, MajikFileIdentity, MajikFileJson,
-    MajikFileV4, MjkbV4DistributionMode, DEFAULT_CIPHER_ALG, DEFAULT_COMPRESSION_ALG,
-    DEFAULT_KEM_ALG, FILE_KIND, FILE_SCHEMA_VERSION,
+    MajikFileV4, MjkbV4DistributionMode, DEFAULT_CIPHER_ALG, DEFAULT_KEM_ALG, FILE_KIND, FILE_SCHEMA_VERSION,
 };
 use majik_key::MajikKey;
 use serde::{Deserialize, Serialize};
