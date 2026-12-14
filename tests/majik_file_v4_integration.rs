@@ -2,8 +2,8 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use majik_file::{
     MajikFile, MajikFileCreateOptions, MajikFileCreationResult, MajikFileDecryptIdentity,
-    MajikFileFormatVersion, MajikFileV4, MjkbV4DistributionMode,
-    DEFAULT_CIPHER_ALG, DEFAULT_KEM_ALG, FILE_KIND, FILE_SCHEMA_VERSION,
+    MajikFileFormatVersion, MajikFileV4, MjkbV4DistributionMode, DEFAULT_CIPHER_ALG,
+    DEFAULT_KEM_ALG, FILE_KIND, FILE_SCHEMA_VERSION,
 };
 use majik_key::{MajikKey, MajikKeyCreateOptions, MnemonicLanguage};
 use majik_signature_client::file_identity::{
