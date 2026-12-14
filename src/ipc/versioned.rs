@@ -3,9 +3,12 @@
 //! This module is transport-agnostic. Tauri command wrappers should expose
 //! these as additive commands and leave the established V1 DTOs unchanged.
 
+use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::Engine as _;
 use jiff::Timestamp;
 use majik_signature::{
-    EnvelopeInput, EnvelopeInputV2, EnvelopePolicyOptionsV2, ExpectedSignerV2,
+    EnvelopeInput, EnvelopeInputV2, EnvelopePolicyOptionsV2, ExpectedSignerInput,
+    ExpectedSignerV2, MajikSignature as ProtocolSignature, MajikSignatureRecordInput,
     SignFileV2Options, VerifyFileV2Options,
 };
 use majik_signature::core::hash::HashAlgorithmId;
@@ -156,6 +159,146 @@ pub struct VersionedSignTextDto {
     pub content_hash_entry: Option<Value>,
     pub timestamp: String,
     pub content_type: Option<String>,
+}
+
+
+/// Trusted-key selection for version-aware text verification.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionedVerifyTextTargetDto {
+    /// Resolve the trusted keys from a local Majik Key account.
+    #[serde(default)]
+    pub account_id: Option<String>,
+    /// Resolve the trusted keys from a saved contact.
+    #[serde(default)]
+    pub contact_id: Option<String>,
+    /// Explicit algorithm-tagged V2 trusted key set.
+    #[serde(default)]
+    pub expected_signer_v2: Option<ExpectedSignerV2>,
+    /// ISO timestamp to verify "as of".
+    #[serde(default)]
+    pub now: Option<String>,
+}
+
+/// Version-aware text-verification request. The signature is either the
+/// Base64 serialization returned by text signing or a JSON string.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionedVerifyTextArgs {
+    pub text: String,
+    pub signature: String,
+    #[serde(default)]
+    pub target: VersionedVerifyTextTargetDto,
+    #[serde(default)]
+    pub source: Option<HistorySource>,
+}
+
+/// Result of version-aware text verification.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionedVerifyTextDto {
+    pub protocol_version: u8,
+    pub valid: bool,
+    /// Protocol-specific V1 or V2 verification data.
+    pub verification: Value,
+}
+
+fn parse_versioned_signature(value: &str) -> Result<MajikSignatureRecordInput> {
+    const MAX_SIGNATURE_INPUT_BYTES: usize = 16 * 1024 * 1024;
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed.len() > MAX_SIGNATURE_INPUT_BYTES {
+        return Err(invalid("Signature input is empty or exceeds the 16 MiB IPC limit"));
+    }
+
+    let json: Value = match BASE64.decode(trimmed) {
+        Ok(bytes) => serde_json::from_slice(&bytes)
+            .map_err(|error| invalid(format!("Serialized signature is not valid JSON: {error}")))?,
+        Err(_) => serde_json::from_str(trimmed)
+            .map_err(|error| invalid(format!("Signature JSON is malformed: {error}")))?,
+    };
+
+    ProtocolSignature::from_json_value(&json)
+        .map_err(|error| invalid(format!("Signature record is invalid: {error}")))
+}
+
+/// Verify text against a V1 or V2 record according to its declared schema.
+///
+/// Account and contact targets are resolved using the version-aware Rust
+/// client. An explicitly supplied V2 signer is accepted as an independent
+/// trust input; without a target, embedded record keys remain self-asserted.
+pub fn verify_text_versioned(
+    client: &mut SignatureClient,
+    args: VersionedVerifyTextArgs,
+) -> Result<VersionedVerifyTextDto> {
+    if args.target.account_id.is_some() && args.target.contact_id.is_some() {
+        return Err(invalid("Choose either accountId or contactId, not both"));
+    }
+    if (args.target.account_id.is_some() || args.target.contact_id.is_some())
+        && args.target.expected_signer_v2.is_some()
+    {
+        return Err(invalid(
+            "Choose a local account/contact or expectedSignerV2, not both",
+        ));
+    }
+
+    let signature = parse_versioned_signature(&args.signature)?;
+    let now = args
+        .target
+        .now
+        .as_deref()
+        .map(|value| {
+            value
+                .parse::<Timestamp>()
+                .map_err(|_| invalid(format!("Invalid \"now\" timestamp: {value}")))
+        })
+        .transpose()?;
+    let context = OpContext {
+        account_id: None,
+        source: args.source.unwrap_or(HistorySource::Gui),
+    };
+
+    let result = if let Some(account_id) = args.target.account_id.as_deref() {
+        client.verify_versioned_for_account(
+            args.text.as_bytes(),
+            &signature,
+            Some(account_id),
+            now,
+            &context,
+        )?
+    } else if let Some(contact_id) = args.target.contact_id.as_deref() {
+        client.verify_versioned_for_contact(
+            args.text.as_bytes(),
+            &signature,
+            contact_id,
+            now,
+            &context,
+        )?
+    } else {
+        let expected = args
+            .target
+            .expected_signer_v2
+            .map(ExpectedSignerInput::V2);
+        client.verify_versioned(
+            args.text.as_bytes(),
+            &signature,
+            expected.as_ref(),
+            now,
+            &context,
+        )?
+    };
+
+    let protocol_version = result.protocol_version();
+    let valid = result.is_valid();
+    let verification = match result {
+        crate::VersionedVerifyResult::V1(result) => serde_json::to_value(result)?,
+        crate::VersionedVerifyResult::V2(result) => serde_json::to_value(result)?,
+    };
+
+    Ok(VersionedVerifyTextDto {
+        protocol_version,
+        valid,
+        verification,
+    })
 }
 
 /// V2 buffered file-signing options shared by embedded and detached operations.
