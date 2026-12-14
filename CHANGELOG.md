@@ -13,7 +13,7 @@
 - Clarify that crate release version and on-wire signature protocol version are independent. Both V1 and V2 records remain supported.
 - Upgrade the Majik File dependency to 2.0.0 and make new encrypted application envelopes, stamps, and SignRoom files use MJKB V4 by default.
 - Use Majik File's first-party Majik Key decryption-identity adapter and preserve zeroizing ML-KEM secret handling.
-- Store V4 record IDs and application metadata separately from the V4 deterministic-CBOR container; return the SignRoom record ID through IPC and preserve legacy stamp `fileJson` compatibility so V1–V3 persisted records remain restorable.
+- Persist a complete TypeScript-compatible schema-v1 `MajikFileJSON` record alongside V4 containers for envelopes, stamps, logs, and SignRoom; keep JSON schema versioning independent from MJKB V4 and preserve legacy V1–V3 restoration.
 - Keep legacy V1–V3 decryption and log-envelope restoration compatible while preserving SignRoom's shared-recipient and plaintext-integrity checks.
 - Add integration coverage for V4 envelopes, V4 stamps, legacy V3 stamp restore/decryption, and shared multi-recipient SignRoom V4 containers.
 
