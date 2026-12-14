@@ -144,7 +144,11 @@ impl MajikSignatureStamp {
         let now = now_iso();
         let mime_type = created.file_json.mime_type.clone().or(requested_mime_type);
         let size_bytes = created.file_json.size_original;
-        let timestamp = created.file_json.timestamp.clone().unwrap_or_else(|| now.clone());
+        let timestamp = created
+            .file_json
+            .timestamp
+            .clone()
+            .unwrap_or_else(|| now.clone());
         let last_update = created.file_json.last_update.clone().unwrap_or(now);
 
         Ok(Self {
