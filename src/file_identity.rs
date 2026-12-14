@@ -45,7 +45,8 @@ pub struct MajikFileRecordJson {
     pub cipher_alg: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compression_level: Option<i32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Read legacy stored values but omit this field on serialization, matching TypeScript `toJSON()`.
+    #[serde(default, skip_serializing)]
     pub compression_alg: Option<String>,
     pub timestamp: Option<String>,
     pub last_update: Option<String>,
@@ -240,11 +241,9 @@ pub(crate) fn extract_primary_created_container(
                 kem_alg: DEFAULT_KEM_ALG.to_string(),
                 cipher_alg: DEFAULT_CIPHER_ALG.to_string(),
                 compression_level: v4_context.compression_level,
-                compression_alg: parsed
-                    .payload
-                    .stream
-                    .compression_applied
-                    .then(|| DEFAULT_COMPRESSION_ALG.to_string()),
+                // TypeScript MajikFile.toJSON() intentionally omits compression_alg.
+                // The authoritative compression flag and suite remain in the V4 CBOR payload.
+                compression_alg: None,
                 timestamp: Some(timestamp.clone()),
                 last_update: Some(timestamp),
                 signature: None,
