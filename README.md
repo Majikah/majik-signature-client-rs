@@ -125,21 +125,22 @@ The IPC `FileInput` boundary has its own limits: 1 GiB for a path-backed file by
 
 The client uses [Majik File 2.x](https://github.com/Majikah/majik-file-rust) for encrypted
 application data. New stamps, log envelopes, and SignRoom documents are created as **MJKB V4**
-containers by default. V4 stores authenticated metadata in deterministic CBOR rather than the
-legacy `MajikFileJson` record; the client persists the returned application record ID and
-its own stamp/log metadata separately.
+containers by default. V4's authenticated wire metadata remains deterministic CBOR, and the
+client also persists a complete schema-v1 `MajikFileJSON` record alongside the binary to match
+the TypeScript SDK. The JSON record includes the file ID, owner, names/MIME type, sizes, SHA-256
+hash, nonce, participants, algorithms, compression metadata, timestamps, and signature slot.
 
-Existing V1–V3 containers remain readable through Majik File's version-dispatched decryption.
-Legacy stamp and log `fileJson` fields are still accepted when restoring older persisted data,
-but new V4 records omit that legacy JSON field. Signature protocol V1/V2 and MJKB container
-V1–V4 are independent version axes.
+The JSON `schema_version` versions the record shape and is independent of the MJKB wire version
+(the binary format version is 4). This makes Rust-created V4 envelopes and stamps restorable
+through TypeScript's `MajikFile.fromJSON(..., binary)` hydration path without treating the
+application JSON as a replacement for the authenticated CBOR metadata. Existing V1–V3
+containers and persisted legacy stamp `fileJson` records remain readable.
 
 The current SignRoom in-memory workflow intentionally creates one shared V4 container for the
-issuer and session-pinned recipients. Its IPC result returns the out-of-band Majik File record
-ID alongside the encrypted bytes so the caller can persist that identifier with the session
-record. Its plaintext size and integrity commitments remain enforced by the client. For large
-native-path operations, use the separate streaming APIs; the bounded in-memory Majik File
-facade is not a replacement for streaming.
+issuer and session-pinned recipients. Its IPC result includes both the full `fileJson` record and
+the record ID alongside the encrypted bytes. Its plaintext size and integrity commitments
+remain enforced by the client. For large native-path operations, use the separate streaming
+APIs; the bounded in-memory Majik File facade is not a replacement for streaming.
 
 ## Storage and lifecycle
 

@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use super::input::{BytesOutput, FileInput, OutputTarget};
 use crate::client::SignatureClient;
 use crate::error::{Result, SignatureClientError};
+use crate::file_identity::MajikFileRecordJson;
 use crate::logs::HistorySource;
 use crate::prefs::UserAppPreferences;
 use crate::signing::{OpContext, SignerRef, VerifyTarget};
@@ -258,8 +259,10 @@ pub struct EncryptSignRoomFileArgs {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EncryptSignRoomFileDto {
-    /// Out-of-band Majik File record identifier; V4 does not embed this in its container.
+    /// Stable application-level Majik File record identifier.
     pub record_id: String,
+    /// Full schema-v1 Majik File JSON metadata for the encrypted container.
+    pub file_json: MajikFileRecordJson,
     pub file: BytesOutput,
     pub content_hash: String,
     pub original_name: String,
