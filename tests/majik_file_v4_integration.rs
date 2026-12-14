@@ -154,7 +154,10 @@ fn stamps_create_v4_and_restore_legacy_v3_file_json() {
     assert_eq!(stamp_file_json.schema_version, FILE_SCHEMA_VERSION);
     assert_eq!(stamp_file_json.kind, FILE_KIND);
     assert_eq!(stamp_file_json.size_original, plaintext.len() as u64);
-    assert_eq!(stamp_file_json.file_hash, "2e9ac2c338bf4d87ce4eacdc75cc9e644d6e8473a19d2e5edcba293f377e23eb");
+    assert_eq!(
+        stamp_file_json.file_hash,
+        "2e9ac2c338bf4d87ce4eacdc75cc9e644d6e8473a19d2e5edcba293f377e23eb"
+    );
     assert_eq!(
         stamp.decrypt_content(&identity).expect("decrypt V4 stamp"),
         plaintext
@@ -276,7 +279,10 @@ fn signroom_encrypts_one_shared_v4_container_for_all_pinned_recipients() {
     assert_eq!(result.file_json.size_original, plaintext.len() as u64);
     assert_eq!(result.file_json.size_stored, binary.len() as u64);
     assert_eq!(result.file_json.participants.len(), 2);
-    assert_eq!(result.file_json.file_hash, "7fc11600538c631b69120525b37cd92f5187edc6f99354b4895063e6faf963c3");
+    assert_eq!(
+        result.file_json.file_hash,
+        "7fc11600538c631b69120525b37cd92f5187edc6f99354b4895063e6faf963c3"
+    );
     assert_eq!(result.original_name, "contract.pdf");
     assert_eq!(result.content_type, "application/pdf");
     assert_eq!(result.size_bytes, binary.len());
