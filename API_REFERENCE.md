@@ -268,6 +268,23 @@ Input boundaries:
 
 Limits are enforced at the corresponding client boundary. They are not a promise that arbitrary caller-owned byte slices are automatically bounded, nor a substitute for application-level file authorization.
 
+### 10.1 Version-aware IPC operations
+
+The transport-agnostic `ipc::versioned` module adds an additive V2-default surface without changing the established V1-only operations in `ipc::ops`:
+
+- `sign_text_versioned` — V2-default text signing with an explicit V1 override.
+- `sign_file_versioned` — V2-default embedded signing with V1 compatibility.
+- `sign_file_detached_versioned` — V2-default detached signing with V1 compatibility.
+- `verify_file_versioned` — embedded V1/V2 auto-detection, or detached verification when an envelope and explicit protocol version are supplied.
+
+The signing DTOs accept `protocolVersion`, plus a protocol-specific `v1` or `v2` options object. Omitting the selector defaults signing to V2. Verification can omit the selector for embedded inputs so the Rust orchestrator detects the record version. Detached verification must name version 1 or 2 because the detached envelope decoder is selected explicitly.
+
+V2 responses carry the original V2 signature JSON and, for embedded signing, the logical V2 envelope. They do not narrow these records to the V1 `MajikSignatureJSON` type. The V2 verification result preserves per-signer results, key-source metadata, envelope policy integrity, revision-chain integrity, and seal integrity.
+
+V2 signer references may identify a local account, a saved contact, or an independently supplied `ExpectedSignerV2` descriptor. Account/contact public keys are projected to the requested algorithm IDs where supplied. Embedded public keys are self-asserted; the default `allowEmbeddedSigners: true` supports compatibility verification but does not independently establish signer identity. Set it to false and supply independently trusted signers when identity trust is required.
+
+This IPC surface is buffered and subject to the client input limits. It does not upgrade the separate native-path single-file streaming methods, which remain explicit V1 operations. V2 detached timestamp attachment is also not exposed by this first IPC surface because it requires a separately supplied, independently trusted TSA signer.
+
 ## 11. Errors and trust handling
 
 The crate-wide `Result<T>` uses `SignatureClientError`. The error enum wraps key-client, contact, signature, Majik File, and compressed-JSON errors, and has client-specific variants for allocation, file input/output, invalid arguments, storage, logs, missing accounts, and poisoned locks.
