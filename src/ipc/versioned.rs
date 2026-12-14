@@ -6,13 +6,13 @@
 use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use jiff::Timestamp;
-use majik_signature::{
-    EnvelopeInput, EnvelopeInputV2, EnvelopePolicyOptionsV2, ExpectedSignerInput,
-    ExpectedSignerV2, MajikSignature as ProtocolSignature, MajikSignatureRecordInput,
-    SignFileV2Options, VerifyFileV2Options,
-};
 use majik_signature::core::hash::HashAlgorithmId;
 use majik_signature::protocol::v2::types::FileVersionV2Input;
+use majik_signature::{
+    EnvelopeInput, EnvelopeInputV2, EnvelopePolicyOptionsV2, ExpectedSignerInput, ExpectedSignerV2,
+    MajikSignature as ProtocolSignature, MajikSignatureRecordInput, SignFileV2Options,
+    VerifyFileV2Options,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -207,7 +207,9 @@ fn parse_versioned_signature(value: &str) -> Result<MajikSignatureRecordInput> {
     const MAX_SIGNATURE_INPUT_BYTES: usize = 16 * 1024 * 1024;
     let trimmed = value.trim();
     if trimmed.is_empty() || trimmed.len() > MAX_SIGNATURE_INPUT_BYTES {
-        return Err(invalid("Signature input is empty or exceeds the 16 MiB IPC limit"));
+        return Err(invalid(
+            "Signature input is empty or exceeds the 16 MiB IPC limit",
+        ));
     }
 
     let json: Value = match BASE64.decode(trimmed) {
@@ -274,10 +276,7 @@ pub fn verify_text_versioned(
             &context,
         )?
     } else {
-        let expected = args
-            .target
-            .expected_signer_v2
-            .map(ExpectedSignerInput::V2);
+        let expected = args.target.expected_signer_v2.map(ExpectedSignerInput::V2);
         client.verify_versioned(
             args.text.as_bytes(),
             &signature,
@@ -493,14 +492,14 @@ fn resolve_v2_signers(
         signer_refs.push(match signer {
             VersionedSignerRefDto::Contact { contact_id } => SignerRefV2::Contact(contact_id),
             VersionedSignerRefDto::Account { account_id } => {
-                let key = client.keys().key_manager().get(account_id).ok_or_else(|| {
-                    invalid(format!("Account not found: {account_id}"))
-                })?;
+                let key = client
+                    .keys()
+                    .key_manager()
+                    .get(account_id)
+                    .ok_or_else(|| invalid(format!("Account not found: {account_id}")))?;
                 SignerRefV2::Key(key)
             }
-            VersionedSignerRefDto::Expected(expected) => {
-                SignerRefV2::Expected(expected.clone())
-            }
+            VersionedSignerRefDto::Expected(expected) => SignerRefV2::Expected(expected.clone())
         });
     }
 
@@ -511,9 +510,7 @@ fn resolve_v2_signers(
 
 fn parse_hash_algorithm(value: Option<&str>) -> Result<Option<HashAlgorithmId>> {
     value
-        .map(|value| {
-            HashAlgorithmId::parse(value).map_err(|error| invalid(error.to_string()))
-        })
+        .map(|value| HashAlgorithmId::parse(value).map_err(|error| invalid(error.to_string())))
         .transpose()
 }
 
@@ -525,7 +522,11 @@ fn build_v2_file_sign_options(
     let existing_envelope = dto
         .existing_envelope
         .as_ref()
-        .map(|input| input.load().map(|loaded| EnvelopeInputV2::Mjksig(loaded.bytes)))
+        .map(|input| {
+            input
+                .load()
+                .map(|loaded| EnvelopeInputV2::Mjksig(loaded.bytes))
+        })
         .transpose()?;
 
     Ok(SignFileV2Options {
@@ -538,7 +539,10 @@ fn build_v2_file_sign_options(
         existing_envelope,
         file_version: dto.file_version.clone(),
         message: dto.message.clone(),
-        mime_type: dto.mime_type.clone().or_else(|| file_mime.map(str::to_owned)),
+        mime_type: dto
+            .mime_type
+            .clone()
+            .or_else(|| file_mime.map(str::to_owned)),
         force_fallback: dto.force_fallback,
         policy: dto.policy.clone(),
         expected_signers: resolve_v2_signers(
@@ -585,7 +589,11 @@ fn build_v1_detached_options(
     let existing_envelope = dto
         .existing_envelope
         .as_ref()
-        .map(|input| input.load().map(|loaded| EnvelopeInput::Bytes(loaded.bytes)))
+        .map(|input| {
+            input
+                .load()
+                .map(|loaded| EnvelopeInput::Bytes(loaded.bytes))
+        })
         .transpose()?;
     let prior_file = dto
         .prior_file
@@ -618,7 +626,12 @@ fn build_versioned_file_sign_options(
     dto: &VersionedFileSignOptionsDto,
     file_mime: Option<&str>,
 ) -> Result<VersionedFileSignOptions> {
-    match select_protocol(dto.protocol_version, dto.v1.is_some(), dto.v2.is_some(), true)? {
+    match select_protocol(
+        dto.protocol_version,
+        dto.v1.is_some(),
+        dto.v2.is_some(),
+        true,
+    )? {
         Some(1) => {
             let legacy = dto.v1.clone().unwrap_or_default();
             Ok(VersionedFileSignOptions::V1(build_v1_file_sign_options(
@@ -770,11 +783,8 @@ pub fn sign_file_detached_versioned(
     if loaded.bytes.len() as u64 > MAX_IPC_BATCH_BYTES {
         return Err(invalid("Versioned IPC file input exceeds the 1 GiB limit"));
     }
-    let options = build_versioned_detached_sign_options(
-        client,
-        &args.options,
-        loaded.mime_type.as_deref(),
-    )?;
+    let options =
+        build_versioned_detached_sign_options(client, &args.options, loaded.mime_type.as_deref())?;
     let result =
         client.sign_file_detached_versioned(&loaded.bytes, Some(&options), &args.ctx.to_ctx())?;
     let protocol_version = result.protocol_version();
@@ -916,12 +926,13 @@ pub fn verify_file_versioned(
 
     let result = match args.envelope {
         Some(envelope_input) => {
-            let version = selected.ok_or_else(|| {
-                invalid("Detached verification requires protocolVersion: 1 or 2")
-            })?;
+            let version = selected
+                .ok_or_else(|| invalid("Detached verification requires protocolVersion: 1 or 2"))?;
             let envelope_bytes = envelope_input.load()?.bytes;
             if envelope_bytes.len() as u64 > MAX_IPC_BATCH_BYTES {
-                return Err(invalid("Detached envelope exceeds the 1 GiB IPC input limit"));
+                return Err(invalid(
+                    "Detached envelope exceeds the 1 GiB IPC input limit",
+                ));
             }
 
             match version {
@@ -930,9 +941,8 @@ pub fn verify_file_versioned(
                     let resolved = ResolvedTarget::new(client, &target)?;
                     let verification_options =
                         VersionedFileVerifyOptions::V1(resolved.target(file.mime_type.as_deref()));
-                    let envelope = VersionedFileEnvelopeInput::V1(EnvelopeInput::Bytes(
-                        envelope_bytes,
-                    ));
+                    let envelope =
+                        VersionedFileEnvelopeInput::V1(EnvelopeInput::Bytes(envelope_bytes));
                     client.verify_file_detached_versioned(
                         &file.bytes,
                         &envelope,
@@ -945,9 +955,8 @@ pub fn verify_file_versioned(
                     let options =
                         build_v2_verify_options(client, &target, file.mime_type.as_deref())?;
                     let verification_options = VersionedFileVerifyOptions::V2(options);
-                    let envelope = VersionedFileEnvelopeInput::V2(EnvelopeInputV2::Mjksig(
-                        envelope_bytes,
-                    ));
+                    let envelope =
+                        VersionedFileEnvelopeInput::V2(EnvelopeInputV2::Mjksig(envelope_bytes));
                     client.verify_file_detached_versioned(
                         &file.bytes,
                         &envelope,
@@ -969,8 +978,7 @@ pub fn verify_file_versioned(
             }
             Some(2) => {
                 let target = args.options.v2.clone().unwrap_or_default();
-                let options =
-                    build_v2_verify_options(client, &target, file.mime_type.as_deref())?;
+                let options = build_v2_verify_options(client, &target, file.mime_type.as_deref())?;
                 let verification_options = VersionedFileVerifyOptions::V2(options);
                 client.verify_file_versioned(&file.bytes, Some(&verification_options), &context)?
             }
@@ -988,7 +996,10 @@ mod tests {
     #[test]
     fn signing_defaults_to_v2_and_keeps_v1_explicit() {
         assert_eq!(select_protocol(None, false, false, true).unwrap(), Some(2));
-        assert_eq!(select_protocol(Some(1), false, false, true).unwrap(), Some(1));
+        assert_eq!(
+            select_protocol(Some(1), false, false, true).unwrap(),
+            Some(1)
+        );
         assert_eq!(select_protocol(None, true, false, true).unwrap(), Some(1));
     }
 
@@ -1032,7 +1043,6 @@ mod tests {
         assert_eq!(options.save_history_payload, Some(false));
         assert_eq!(args.ctx.account_id.as_deref(), Some("local-account"));
     }
-
 
     #[test]
     fn text_signature_parser_rejects_unsupported_schema_versions_for_json_and_base64() {
