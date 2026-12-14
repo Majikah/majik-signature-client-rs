@@ -866,7 +866,7 @@ mod tests {
     #[test]
     fn versioned_file_dto_deserializes_camel_case_v2_options() {
         let value = json!({
-            "input": { "bytes": "eA==", "name": "sample.txt", "mimeType": "text/plain" },
+            "input": { "data": "eA==", "name": "sample.txt", "mimeType": "text/plain" },
             "options": {
                 "protocolVersion": 2,
                 "v2": {
