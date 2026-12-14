@@ -172,6 +172,7 @@ fn signroom_encrypts_one_shared_v4_container_for_all_pinned_recipients() {
     })
     .expect("encrypt SignRoom V4 file");
 
+    assert!(!result.record_id.is_empty());
     let binary = BASE64
         .decode(result.file.data.expect("inline encrypted output"))
         .expect("decode MJKB output");

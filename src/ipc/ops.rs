@@ -672,9 +672,10 @@ pub fn encrypt_signroom_file(a: EncryptSignRoomFileArgs) -> Result<EncryptSignRo
     create.mime_type = Some(content_type.clone());
 
     let encrypted = MajikFile::create(create).map_err(|error| invalid(error.to_string()))?;
-    let bytes = extract_primary_created_container(encrypted)
-        .map_err(|error| invalid(error.to_string()))?
-        .binary;
+    let created = extract_primary_created_container(encrypted)
+        .map_err(|error| invalid(error.to_string()))?;
+    let record_id = created.record_id;
+    let bytes = created.binary;
     if bytes.is_empty() || bytes.len() > SIGNROOM_MAX_MJKB_BYTES {
         return Err(invalid(
             "The encrypted SignRoom MJKB container exceeds 26 MiB",
@@ -684,6 +685,7 @@ pub fn encrypt_signroom_file(a: EncryptSignRoomFileArgs) -> Result<EncryptSignRo
     let size_bytes = bytes.len();
     let file = deliver(bytes, a.output.as_ref())?;
     Ok(EncryptSignRoomFileDto {
+        record_id,
         file,
         content_hash,
         original_name,
