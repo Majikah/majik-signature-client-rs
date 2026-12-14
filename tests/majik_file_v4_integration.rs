@@ -2,8 +2,8 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use majik_file::{
     MajikFile, MajikFileCreateOptions, MajikFileCreationResult, MajikFileDecryptIdentity,
-    MajikFileFormatVersion, MajikFileV4, MjkbV4DistributionMode, DEFAULT_CIPHER_ALG,
-    DEFAULT_KEM_ALG, FILE_KIND, FILE_SCHEMA_VERSION,
+    MajikFileFormatVersion, MajikFileV4, MjkbV4DistributionMode, DEFAULT_CIPHER_ALG, DEFAULT_KEM_ALG,
+    FILE_KIND, FILE_SCHEMA_VERSION,
 };
 use majik_key::{MajikKey, MajikKeyCreateOptions, MnemonicLanguage};
 use majik_signature_client::file_identity::{
@@ -86,14 +86,7 @@ fn log_envelopes_create_v4_and_round_trip() {
     assert_eq!(file_json.participants, vec![identity.public_key.clone()]);
     assert_eq!(file_json.kem_alg, DEFAULT_KEM_ALG);
     assert_eq!(file_json.cipher_alg, DEFAULT_CIPHER_ALG);
-    assert_eq!(
-        file_json.compression_alg.as_deref(),
-        metadata
-            .payload
-            .stream
-            .compression_applied
-            .then_some("zstd")
-    );
+    assert!(file_json.compression_alg.is_none());
     assert!(file_json.timestamp.is_some());
     assert_eq!(file_json.timestamp, file_json.last_update);
     assert!(file_json.signature.is_none());
@@ -103,11 +96,9 @@ fn log_envelopes_create_v4_and_round_trip() {
     assert_eq!(serialized["kind"], "file");
     assert_eq!(serialized["user_id"], identity.fingerprint);
     assert!(serialized.get("formatVersion").is_none());
-    if metadata.payload.stream.compression_applied {
-        assert_eq!(serialized["compression_alg"], "zstd");
-    } else {
-        assert!(serialized.get("compression_alg").is_none());
-    }
+    // TypeScript's MajikFile.toJSON() intentionally omits compression_alg.
+    // The V4 authenticated CBOR payload remains authoritative for compression. 
+    assert!(serialized.get("compression_alg").is_none());
     assert!(serialized.get("compression_level").is_none());
 
     // Deserialize the actual JSON shape before following the TS
