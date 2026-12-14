@@ -32,7 +32,9 @@ use super::input::{
 use crate::backup::{BackupType, RestoreContactsOptions, SelectiveRestoreOptions};
 use crate::client::{HydrateReport, SignatureClient};
 use crate::error::{Result, SignatureClientError};
-use crate::file_identity::{extract_primary_created_container, identity_from_key};
+use crate::file_identity::{
+    extract_primary_created_container, identity_from_key, V4RecordContext,
+};
 use crate::files::{SignDetachedFileOptions, SignFileOptions};
 use crate::logs::{HistoryLog, HistorySource, UserActivityLog};
 use crate::mjks::{CosignOptions, MjksMapInput, OrderCheckOptions};
@@ -670,11 +672,13 @@ pub fn encrypt_signroom_file(a: EncryptSignRoomFileArgs) -> Result<EncryptSignRo
     create.recipients = recipients;
     create.original_name = Some(original_name.clone());
     create.mime_type = Some(content_type.clone());
+    let v4_context = V4RecordContext::from_options(&create);
 
     let encrypted = MajikFile::create(create).map_err(|error| invalid(error.to_string()))?;
-    let created =
-        extract_primary_created_container(encrypted).map_err(|error| invalid(error.to_string()))?;
+    let created = extract_primary_created_container(encrypted, v4_context)
+        .map_err(|error| invalid(error.to_string()))?;
     let record_id = created.record_id;
+    let file_json = created.file_json;
     let bytes = created.binary;
     if bytes.is_empty() || bytes.len() > SIGNROOM_MAX_MJKB_BYTES {
         return Err(invalid(
@@ -686,6 +690,7 @@ pub fn encrypt_signroom_file(a: EncryptSignRoomFileArgs) -> Result<EncryptSignRo
     let file = deliver(bytes, a.output.as_ref())?;
     Ok(EncryptSignRoomFileDto {
         record_id,
+        file_json,
         file,
         content_hash,
         original_name,
