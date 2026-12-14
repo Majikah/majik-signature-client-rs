@@ -2459,8 +2459,10 @@ impl SignatureClient {
         })
     }
 
-    /// Verify a file path against a detached `.mjksig` sidecar without loading the media bytes.
-    pub fn verify_file_detached_stream(
+    /// Verify a V1 file path against a detached `.mjksig` sidecar without loading the media bytes.
+    ///
+    /// This compatibility method is explicitly named `verify_file_detached_stream_v1`.
+    pub fn verify_file_detached_stream_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         envelope_path: impl AsRef<Path>,
@@ -2750,8 +2752,10 @@ impl SignatureClient {
         })
     }
 
-    /// Verify an embedded media/document path by reading its canonical unsigned representation.
-    pub fn verify_file_embedded_stream(
+    /// Verify a V1 embedded media/document path by reading its canonical unsigned representation.
+    ///
+    /// This compatibility method is explicitly named `verify_file_embedded_stream_v1`.
+    pub fn verify_file_embedded_stream_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         target: &VerifyTarget<'_>,

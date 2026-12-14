@@ -69,6 +69,12 @@ pub struct StreamingEmbeddedSignResultV2 {
     pub mime_type: String,
 }
 
+fn current_v2_timestamp() -> String {
+    Timestamp::now()
+        .strftime("%Y-%m-%dT%H:%M:%S%.3fZ")
+        .to_string()
+}
+
 fn build_fallback_rewrite_plan(source: &OpenedStreamFile) -> Result<RewritePlan> {
     let mut file = source.try_clone_file()?;
     let trailer = read_universal_trailer(&mut file, source.length(), source.path())?;
@@ -417,7 +423,7 @@ fn sign_v2_plan(
                 .as_ref()
                 .map(|version| version.timestamp.clone())
                 .or_else(|| options.timestamp.clone())
-                .unwrap_or_else(|| Timestamp::now().to_string());
+                .unwrap_or_else(current_v2_timestamp);
             let version_input = build_v2_file_version_input(
                 &envelope,
                 &content_hash,
@@ -590,7 +596,7 @@ fn verify_v2_envelope_stream(
         results.push(FileSignatureVerificationV2 {
             verification: VerificationResultV2 {
                 valid: false,
-                timestamp: Timestamp::now().to_string(),
+                timestamp: current_v2_timestamp(),
                 reason: Some("Envelope contains no signatures".into()),
                 ..Default::default()
             },
@@ -934,6 +940,106 @@ fn write_rewritten_and_check_v2(
 }
 
 impl SignatureClient {
+    /// Sign and embed a file from a native path using V2 by default.
+    ///
+    /// Use `sign_file_embedded_stream_v1` only when an application explicitly
+    /// needs a legacy V1 envelope.
+    pub fn sign_file_embedded_stream(
+        &mut self,
+        input_path: impl AsRef<Path>,
+        output_path: impl AsRef<Path>,
+        options: &SignFileV2Options,
+        context: &OpContext,
+        stream: &mut StreamingFileOptions<'_>,
+        overwrite: bool,
+    ) -> Result<StreamingEmbeddedSignResultV2> {
+        self.sign_file_embedded_stream_v2(
+            input_path,
+            output_path,
+            options,
+            context,
+            stream,
+            overwrite,
+        )
+    }
+
+    /// Create a detached V2 sidecar from a native path using V2 by default.
+    ///
+    /// Use `sign_file_detached_stream_v1` for an explicit legacy V1 sidecar.
+    pub fn sign_file_detached_stream(
+        &mut self,
+        input_path: impl AsRef<Path>,
+        envelope_output_path: impl AsRef<Path>,
+        options: &SignFileV2Options,
+        context: &OpContext,
+        stream: &mut StreamingFileOptions<'_>,
+        overwrite: bool,
+    ) -> Result<StreamingDetachedSignResultV2> {
+        self.sign_file_detached_stream_v2(
+            input_path,
+            envelope_output_path,
+            options,
+            context,
+            stream,
+            overwrite,
+        )
+    }
+
+    /// Create a detached V2 sidecar and attach a timestamp token.
+    ///
+    /// This unsuffixed method follows the V2-default native-path signing API.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sign_file_detached_stream_with_tsa(
+        &mut self,
+        input_path: impl AsRef<Path>,
+        envelope_output_path: impl AsRef<Path>,
+        options: &SignFileV2Options,
+        tsa: &MajikTimestampV2,
+        trusted_tsa_signer: Option<&ExpectedSignerV2>,
+        context: &OpContext,
+        stream: &mut StreamingFileOptions<'_>,
+        overwrite: bool,
+    ) -> Result<StreamingDetachedSignResultV2> {
+        self.sign_file_detached_stream_v2_with_tsa(
+            input_path,
+            envelope_output_path,
+            options,
+            tsa,
+            trusted_tsa_signer,
+            context,
+            stream,
+            overwrite,
+        )
+    }
+
+    /// Verify an embedded file using the V2 streaming verifier by default.
+    ///
+    /// Legacy V1 embedded verification remains available through
+    /// `verify_file_embedded_stream_v1`.
+    pub fn verify_file_embedded_stream(
+        &mut self,
+        input_path: impl AsRef<Path>,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+        stream: &mut StreamingFileOptions<'_>,
+    ) -> Result<FileVerificationV2> {
+        self.verify_file_embedded_stream_v2(input_path, options, context, stream)
+    }
+
+    /// Verify a native file against a detached V2 `.mjksig` sidecar by default.
+    ///
+    /// Use `verify_file_detached_stream_v1` for legacy V1 sidecars.
+    pub fn verify_file_detached_stream(
+        &mut self,
+        input_path: impl AsRef<Path>,
+        envelope_path: impl AsRef<Path>,
+        options: Option<&VerifyFileV2Options>,
+        context: &OpContext,
+        stream: &mut StreamingFileOptions<'_>,
+    ) -> Result<FileVerificationV2> {
+        self.verify_file_detached_stream_v2(input_path, envelope_path, options, context, stream)
+    }
+
     /// Sign and embed a V2 envelope from a native path with bounded-memory I/O.
     ///
     /// The operation uses format-aware canonical readers and an atomic output
@@ -1225,7 +1331,7 @@ mod tests {
         let context = OpContext::default();
         let mut stream = StreamingFileOptions::default();
         let result = client
-            .sign_file_embedded_stream_v2(
+            .sign_file_embedded_stream(
                 &source,
                 &signed,
                 &SignFileV2Options::default(),
@@ -1239,7 +1345,7 @@ mod tests {
 
         let mut verify_stream = StreamingFileOptions::default();
         let verification = client
-            .verify_file_embedded_stream_v2(&signed, None, &context, &mut verify_stream)
+            .verify_file_embedded_stream(&signed, None, &context, &mut verify_stream)
             .expect("verify V2 embedded file");
         assert!(verification.valid, "{:?}", verification.reason);
         assert!(verification.revision_aware);
@@ -1265,7 +1371,7 @@ mod tests {
         let context = OpContext::default();
         let mut stream = StreamingFileOptions::default();
         let result = client
-            .sign_file_detached_stream_v2(
+            .sign_file_detached_stream(
                 &source,
                 &sidecar,
                 &SignFileV2Options::default(),
@@ -1279,7 +1385,7 @@ mod tests {
 
         let mut verify_stream = StreamingFileOptions::default();
         let verification = client
-            .verify_file_detached_stream_v2(&source, &sidecar, None, &context, &mut verify_stream)
+            .verify_file_detached_stream(&source, &sidecar, None, &context, &mut verify_stream)
             .expect("verify V2 detached file");
         assert!(verification.valid, "{:?}", verification.reason);
 
