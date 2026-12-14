@@ -1033,6 +1033,14 @@ mod tests {
         assert_eq!(args.ctx.account_id.as_deref(), Some("local-account"));
     }
 
+
+    #[test]
+    fn text_signature_parser_rejects_unsupported_schema_versions_for_json_and_base64() {
+        let json = r#"{"version":3}"#;
+        assert!(parse_versioned_signature(json).is_err());
+        assert!(parse_versioned_signature(&BASE64.encode(json.as_bytes())).is_err());
+    }
+
     #[test]
     fn detached_verification_requires_an_explicit_protocol() {
         assert!(select_protocol(None, false, false, false)
