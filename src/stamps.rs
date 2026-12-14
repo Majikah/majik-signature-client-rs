@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use indexmap::IndexMap;
 use majik_file::{
     array_to_base64, base64_to_array, MajikFile, MajikFileCreateOptions, MajikFileDecryptIdentity,
-    MajikFileIdentity, MajikFileJson,
+    MajikFileIdentity,
 };
 use majik_key::MajikKey;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -19,7 +19,9 @@ use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::error::{Result, SignatureClientError};
-use crate::file_identity::{extract_primary_created_container, identity_from_key};
+use crate::file_identity::{
+    extract_primary_created_container, identity_from_key, MajikFileRecordJson, V4RecordContext,
+};
 use crate::logs::types::now_iso;
 
 pub type SharedConnection = Arc<Mutex<Connection>>;
@@ -60,9 +62,9 @@ pub struct StampJson {
     pub data: String,
     pub timestamp: String,
     pub last_update: String,
-    /// Legacy V1–V3 JSON metadata. Native V4 containers use CBOR and omit this field.
+    /// Complete TypeScript-compatible Majik File record metadata. Older persisted rows may omit it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub file_json: Option<MajikFileJson>,
+    pub file_json: Option<MajikFileRecordJson>,
 }
 
 /// Everything about a stamp except its content: safe for events and lists.
@@ -98,7 +100,7 @@ pub struct MajikSignatureStamp {
     fingerprint: String,
     timestamp: String,
     last_update: String,
-    file_json: Option<MajikFileJson>,
+    file_json: Option<MajikFileRecordJson>,
     encrypted: Vec<u8>,
     decrypted: Option<Zeroizing<Vec<u8>>>,
 }
@@ -136,29 +138,14 @@ impl MajikSignatureStamp {
         file_options.original_name = Some(name.clone());
         file_options.mime_type = requested_mime_type.clone();
         file_options.id = options.id;
+        let v4_context = V4RecordContext::from_options(&file_options);
 
-        let created = extract_primary_created_container(MajikFile::create(file_options)?)?;
+        let created = extract_primary_created_container(MajikFile::create(file_options)?, v4_context)?;
         let now = now_iso();
-        let mime_type = created
-            .file_json
-            .as_ref()
-            .and_then(|metadata| metadata.mime_type.clone())
-            .or(requested_mime_type);
-        let size_bytes = created
-            .file_json
-            .as_ref()
-            .map(|metadata| metadata.size_original)
-            .unwrap_or(plaintext_size);
-        let timestamp = created
-            .file_json
-            .as_ref()
-            .and_then(|metadata| metadata.timestamp.clone())
-            .unwrap_or_else(|| now.clone());
-        let last_update = created
-            .file_json
-            .as_ref()
-            .and_then(|metadata| metadata.last_update.clone())
-            .unwrap_or(now);
+        let mime_type = created.file_json.mime_type.clone().or(requested_mime_type);
+        let size_bytes = created.file_json.size_original;
+        let timestamp = created.file_json.timestamp.clone().unwrap_or_else(|| now.clone());
+        let last_update = created.file_json.last_update.clone().unwrap_or(now);
 
         Ok(Self {
             id: created.record_id,
@@ -169,7 +156,7 @@ impl MajikSignatureStamp {
             fingerprint: identity.fingerprint.clone(),
             timestamp,
             last_update,
-            file_json: created.file_json,
+            file_json: Some(created.file_json),
             encrypted: created.binary,
             decrypted: None,
         })
