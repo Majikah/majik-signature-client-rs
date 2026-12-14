@@ -5,9 +5,8 @@
 //! separately because the V4 wire metadata is deterministic CBOR.
 
 use majik_file::{
-    array_to_base64, base64_to_array, MajikFile, MajikFileCreateOptions,
-    MajikFileCreationResult, MajikFileDecryptIdentity, MajikFileIdentity, MajikFileJson,
-    MjkbV4DistributionMode,
+    array_to_base64, base64_to_array, MajikFile, MajikFileCreateOptions, MajikFileCreationResult,
+    MajikFileDecryptIdentity, MajikFileIdentity, MajikFileJson, MjkbV4DistributionMode,
 };
 use majik_key::MajikKey;
 
@@ -54,7 +53,8 @@ pub(crate) fn extract_primary_created_container(
         MajikFileCreationResult::V4(file) => {
             if file.distribution != MjkbV4DistributionMode::Shared {
                 return Err(SignatureClientError::Invalid(
-                    "Expected shared MJKB V4 distribution for this application envelope".to_string(),
+                    "Expected shared MJKB V4 distribution for this application envelope"
+                        .to_string(),
                 ));
             }
             if file.containers.len() != 1 {
@@ -109,11 +109,8 @@ pub fn encrypt_envelope(
     original_name: Option<&str>,
     mime_type: Option<&str>,
 ) -> Result<EncryptedEnvelope> {
-    let mut options = MajikFileCreateOptions::new(
-        data.to_vec(),
-        identity.fingerprint.clone(),
-        identity,
-    );
+    let mut options =
+        MajikFileCreateOptions::new(data.to_vec(), identity.fingerprint.clone(), identity);
     options.original_name = original_name.map(str::to_string);
     options.mime_type = mime_type.map(str::to_string);
 

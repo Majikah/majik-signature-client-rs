@@ -672,8 +672,8 @@ pub fn encrypt_signroom_file(a: EncryptSignRoomFileArgs) -> Result<EncryptSignRo
     create.mime_type = Some(content_type.clone());
 
     let encrypted = MajikFile::create(create).map_err(|error| invalid(error.to_string()))?;
-    let created = extract_primary_created_container(encrypted)
-        .map_err(|error| invalid(error.to_string()))?;
+    let created =
+        extract_primary_created_container(encrypted).map_err(|error| invalid(error.to_string()))?;
     let record_id = created.record_id;
     let bytes = created.binary;
     if bytes.is_empty() || bytes.len() > SIGNROOM_MAX_MJKB_BYTES {
