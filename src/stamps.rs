@@ -131,11 +131,8 @@ impl MajikSignatureStamp {
         let identity = options.identity;
         let plaintext_size = options.data.len() as u64;
         let requested_mime_type = options.mime_type.clone();
-        let mut file_options = MajikFileCreateOptions::new(
-            options.data,
-            identity.fingerprint.clone(),
-            identity,
-        );
+        let mut file_options =
+            MajikFileCreateOptions::new(options.data, identity.fingerprint.clone(), identity);
         file_options.original_name = Some(name.clone());
         file_options.mime_type = requested_mime_type.clone();
         file_options.id = options.id;

@@ -13,9 +13,7 @@ use majik_signature_client::ipc::dto::{
 };
 use majik_signature_client::ipc::input::FileInput;
 use majik_signature_client::ipc::ops::encrypt_signroom_file;
-use majik_signature_client::stamps::{
-    CreateStamp, MajikSignatureStamp, StampAssetKind, StampJson,
-};
+use majik_signature_client::stamps::{CreateStamp, MajikSignatureStamp, StampAssetKind, StampJson};
 
 fn account(label: &str) -> MajikKey {
     let mnemonic = MajikKey::generate_mnemonic(128, MnemonicLanguage::default())
@@ -85,7 +83,10 @@ fn stamps_create_v4_and_restore_legacy_v3_file_json() {
 
     let stamp_json = stamp.to_json();
     assert!(stamp_json.file_json.is_none());
-    assert_eq!(stamp.decrypt_content(&identity).expect("decrypt V4 stamp"), plaintext);
+    assert_eq!(
+        stamp.decrypt_content(&identity).expect("decrypt V4 stamp"),
+        plaintext
+    );
 
     let persisted = serde_json::to_value(&stamp_json).expect("serialize V4 stamp");
     assert!(persisted.get("fileJson").is_none());
@@ -93,23 +94,19 @@ fn stamps_create_v4_and_restore_legacy_v3_file_json() {
         serde_json::from_value(persisted).expect("restore V4 stamp JSON");
     let restored = MajikSignatureStamp::from_json(restored_json).expect("hydrate V4 stamp");
     assert_eq!(
-        restored.decrypt_content(&identity).expect("decrypt restored stamp"),
+        restored
+            .decrypt_content(&identity)
+            .expect("decrypt restored stamp"),
         plaintext
     );
 
     // Explicit V3 creation exercises the legacy fileJson compatibility path.
-    let mut legacy_options = MajikFileCreateOptions::new(
-        plaintext.to_vec(),
-        identity.fingerprint.clone(),
-        &identity,
-    );
+    let mut legacy_options =
+        MajikFileCreateOptions::new(plaintext.to_vec(), identity.fingerprint.clone(), &identity);
     legacy_options.original_name = Some("legacy-stamp.txt".to_owned());
     legacy_options.mime_type = Some("text/plain".to_owned());
-    let legacy = MajikFile::create_with_format(
-        legacy_options,
-        MajikFileFormatVersion::V3,
-    )
-    .expect("create legacy V3 fixture");
+    let legacy = MajikFile::create_with_format(legacy_options, MajikFileFormatVersion::V3)
+        .expect("create legacy V3 fixture");
     let legacy_file = match legacy {
         MajikFileCreationResult::Legacy { file, .. } => *file,
         MajikFileCreationResult::V4(_) => panic!("explicit V3 creation returned V4"),
