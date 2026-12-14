@@ -3,8 +3,6 @@
 //! This module is transport-agnostic. Tauri command wrappers should expose
 //! these as additive commands and leave the established V1 DTOs unchanged.
 
-use base64::engine::general_purpose::STANDARD as BASE64;
-use base64::Engine as _;
 use jiff::Timestamp;
 use majik_signature::{
     EnvelopeInput, EnvelopeInputV2, EnvelopePolicyOptionsV2, ExpectedSignerV2,
