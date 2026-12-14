@@ -11,9 +11,12 @@
 pub mod dto;
 pub mod input;
 pub mod ops;
+/// V2-default, explicitly versioned IPC DTOs and operations.
+pub mod versioned;
 
 pub use dto::*;
 pub use input::{deliver, BytesOutput, FileInput, LoadLimits, LoadedFile, OutputTarget};
+pub use versioned::*;
 
 /// Event channel the signature plugin emits on (key events and signature events together).
 pub const EVENT_CHANNEL: &str = "majik-signature-client:event";
