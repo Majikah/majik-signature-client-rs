@@ -32,9 +32,7 @@ use super::input::{
 use crate::backup::{BackupType, RestoreContactsOptions, SelectiveRestoreOptions};
 use crate::client::{HydrateReport, SignatureClient};
 use crate::error::{Result, SignatureClientError};
-use crate::file_identity::{
-    extract_primary_created_container, identity_from_key, V4RecordContext,
-};
+use crate::file_identity::{extract_primary_created_container, identity_from_key, V4RecordContext};
 use crate::files::{SignDetachedFileOptions, SignFileOptions};
 use crate::logs::{HistoryLog, HistorySource, UserActivityLog};
 use crate::mjks::{CosignOptions, MjksMapInput, OrderCheckOptions};
