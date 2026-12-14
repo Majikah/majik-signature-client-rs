@@ -161,7 +161,6 @@ pub struct VersionedSignTextDto {
     pub content_type: Option<String>,
 }
 
-
 /// Trusted-key selection for version-aware text verification.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -572,7 +571,10 @@ fn build_v1_file_sign_options(
     Ok(SignFileOptions {
         content_type: dto.content_type.clone(),
         timestamp: dto.timestamp.clone(),
-        mime_type: dto.mime_type.clone().or_else(|| file_mime.map(str::to_owned)),
+        mime_type: dto
+            .mime_type
+            .clone()
+            .or_else(|| file_mime.map(str::to_owned)),
         expected_signers,
         valid_until: dto.valid_until.clone(),
         prior_signed_file,
@@ -609,7 +611,10 @@ fn build_v1_detached_options(
     Ok(SignDetachedFileOptions {
         content_type: dto.content_type.clone(),
         timestamp: dto.timestamp.clone(),
-        mime_type: dto.mime_type.clone().or_else(|| file_mime.map(str::to_owned)),
+        mime_type: dto
+            .mime_type
+            .clone()
+            .or_else(|| file_mime.map(str::to_owned)),
         expected_signers,
         valid_until: dto.valid_until.clone(),
         existing_envelope,
@@ -656,7 +661,12 @@ fn build_versioned_detached_sign_options(
     dto: &VersionedDetachedFileSignOptionsDto,
     file_mime: Option<&str>,
 ) -> Result<VersionedDetachedFileSignOptions> {
-    match select_protocol(dto.protocol_version, dto.v1.is_some(), dto.v2.is_some(), true)? {
+    match select_protocol(
+        dto.protocol_version,
+        dto.v1.is_some(),
+        dto.v2.is_some(),
+        true,
+    )? {
         Some(1) => {
             let legacy = dto.v1.clone().unwrap_or_default();
             Ok(VersionedDetachedFileSignOptions::V1(Box::new(
@@ -846,7 +856,10 @@ fn build_v2_verify_options(
         )?,
         allow_embedded_signers: dto.allow_embedded_signers.unwrap_or(true),
         now,
-        mime_type: dto.mime_type.clone().or_else(|| file_mime.map(str::to_owned)),
+        mime_type: dto
+            .mime_type
+            .clone()
+            .or_else(|| file_mime.map(str::to_owned)),
         force_fallback: dto.force_fallback,
     })
 }
