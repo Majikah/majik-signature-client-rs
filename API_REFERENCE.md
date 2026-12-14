@@ -119,6 +119,8 @@ Explicit V2 file methods include:
 - `verify_file_v2(...)` and `verify_file_v2_with_context(...)`
 - `verify_file_detached_v2(...)` and `verify_file_detached_v2_with_context(...)`
 
+- Native-path bounded-memory methods: `sign_file_embedded_stream_v2(...)`, `sign_file_detached_stream_v2(...)`, `sign_file_detached_stream_v2_with_tsa(...)`, `verify_file_embedded_stream_v2(...)`, and `verify_file_detached_stream_v2(...)`. These retain V2 algorithm-tagged hashes and envelope-integrity checks without using the buffered 1 GiB file-input path.
+
 Versioned options/result models exposed by the crate include `VersionedSignOptions`, `VersionedSignResult`, `VersionedVerifyResult`, `VersionedFileSignOptions`, `VersionedDetachedFileSignOptions`, `VersionedFileSignResult`, `VersionedFileVerifyOptions`, `VersionedFileVerifyResult`, and `VersionedFileEnvelopeInput`. The content result preserves both its parsed record and complete protocol-specific JSON value. V2-specific file option wrappers allow callers to control whether the encrypted signed-file payload is retained in history.
 ### 4.3 Batch, envelope, seal, and chain operations
 
@@ -151,7 +153,7 @@ The V1-specific signing implementations remain available under explicit `*_v1` n
 
 - Content: `sign_v1`, `sign_and_serialize_v1`, `sign_to_json_v1`, `sign_text_v1`, `sign_and_detach_v1`, and `sign_content_v1`.
 - Buffered files and specialized workflows: `sign_file_v1`, `sign_file_detached_v1`, `resign_file_v1`, `sign_session_file_v1`, `batch_sign_files_v1`, `sign_batch_detached_v1`, and `cosign_mjks_map_v1`.
-- Specialized V1-only streaming: `sign_file_detached_stream_v1`, `sign_file_detached_stream_with_prior_v1`, `sign_file_embedded_stream_v1`, `sign_file_embedded_stream_with_prior_v1`, and `sign_batch_detached_paths_stream_v1`.
+- Specialized V1-only streaming: `sign_file_detached_stream_v1`, `sign_file_detached_stream_with_prior_v1`, `sign_file_embedded_stream_v1`, `sign_file_embedded_stream_with_prior_v1`, and `sign_batch_detached_paths_stream_v1`. The new V2 native-path streaming operations are documented in Section 6.
 
 These methods use V1 record/envelope models such as `MajikSignature`, `MajikSignatureJSON`, `SignFileOptions`, and `SignDetachedFileOptions`. They are the migration path for applications that need to continue creating legacy fixed-field V1 signatures.
 
@@ -172,11 +174,14 @@ The `streaming` module is for native files that should not be loaded into a larg
 - `StreamingBatchPathInput` — native source path, manifest-relative path, optional MIME override.
 - `OpenedStreamFile` — opened regular file with captured metadata; `ensure_unchanged()` checks whether it changed.
 - `StreamingOutput` — output path and written byte metadata.
-- `StreamingDetachedSignResult` / `StreamingEmbeddedSignResult` — operation results.
+- `StreamingDetachedSignResult` / `StreamingEmbeddedSignResult` — V1 operation results.
+- `StreamingDetachedSignResultV2` / `StreamingEmbeddedSignResultV2` — V2 operation results with versioned records/envelopes.
 
 ### Methods
 
-The current native-path single-file signing methods below use the V1 envelope and V1 option types. Their explicit `_v1` suffix is intentional: the V2-default behavior of buffered `sign_file`/`sign_file_detached` does not imply that these native-path methods emit V2. The V1 path-based batch operation is `sign_batch_detached_paths_stream_v1`; use `sign_batch_detached_v2_stream` with V2 reader inputs for V2 batch output. The core has V2 reader-based signing and V2 streaming batch operations, but this client does not yet provide a V2 format-aware native-path single-file embed/detach equivalent.
+The V1 native-path single-file methods keep their explicit `_v1` suffix and existing result/option types. The additive `_v2` methods below use the V2 record/envelope models and the same format-aware canonical readers; they do not route file content through the buffered 1 GiB input path. The V1 path-based batch operation is `sign_batch_detached_paths_stream_v1`; use `sign_batch_detached_v2_stream` with V2 reader inputs for V2 batch output.
+
+V1-native path operations:
 
 - `sign_file_detached_stream_v1`
 - `sign_file_detached_stream_with_prior_v1`
@@ -185,6 +190,17 @@ The current native-path single-file signing methods below use the V1 envelope an
 - `sign_file_embedded_stream_with_prior_v1`
 - `verify_file_embedded_stream`
 - `sign_batch_detached_paths_stream_v1`
+
+V2-native path operations:
+
+- `sign_file_embedded_stream_v2`
+- `sign_file_detached_stream_v2`
+- `sign_file_detached_stream_v2_with_tsa`
+- `verify_file_embedded_stream_v2`
+- `verify_file_detached_stream_v2`
+
+V2 MJKSMAP and shared streaming helpers:
+
 - `verify_mjks_map_paths_stream`
 - `write_atomic_with` / `write_atomic_bytes`
 

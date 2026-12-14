@@ -372,7 +372,7 @@ impl VersionedVerifyResult {
     }
 }
 
-fn selected_algorithms(algorithms: Option<&[String]>) -> Vec<String> {
+pub(crate) fn selected_algorithms(algorithms: Option<&[String]>) -> Vec<String> {
     algorithms.map(|items| items.to_vec()).unwrap_or_else(|| {
         DEFAULT_V2_ALGORITHMS
             .iter()
@@ -381,7 +381,7 @@ fn selected_algorithms(algorithms: Option<&[String]>) -> Vec<String> {
     })
 }
 
-fn required_key_ids(algorithms: &[String]) -> Result<Vec<KeyId>> {
+pub(crate) fn required_key_ids(algorithms: &[String]) -> Result<Vec<KeyId>> {
     if algorithms.is_empty() {
         return Err(SignatureClientError::Invalid(
             "At least one V2 signature algorithm must be selected.".into(),
@@ -498,7 +498,7 @@ fn v2_detached_algorithms_for_signer(
         }))
 }
 
-fn record_v2_sign_history(
+pub(crate) fn record_v2_sign_history(
     client: &mut SignatureClient,
     signature: &MajikSignatureV2JSON,
     fingerprint: &str,
@@ -522,7 +522,7 @@ fn record_v2_sign_history(
     Ok(())
 }
 
-fn record_v2_file_verification_history(
+pub(crate) fn record_v2_file_verification_history(
     client: &mut SignatureClient,
     verification: &FileVerificationV2,
     context: &OpContext,

@@ -1,6 +1,12 @@
 # Changelog
 
-## 2.2.0 (unreleased)
+## 2.3.0 (unreleased)
+
+- Add V2-native embedded and detached single-file streaming operations over the existing format-aware native-path readers and atomic writers.
+- Add V2 native-path verification with algorithm-tagged content hashing, signer trust-source reporting, revision/policy/seal integrity checks, cancellation, progress, and caller-configurable size limits.
+- Preserve the V1 native-path streaming APIs unchanged and publish explicit V2 result types; file contents are never routed through buffered 1 GiB IPC inputs.
+
+## 2.2.0
 
 - Add a version-aware IPC adapter for V2-default text signing, V1/V2 text verification, embedded/detached file signing, and V1/V2-aware file verification.
 - Preserve the established V1 IPC commands and DTO shapes; expose new protocol-specific DTOs and operations additively, retaining complete V2 signature/envelope data instead of coercing it into V1 JSON models.

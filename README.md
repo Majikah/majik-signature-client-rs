@@ -8,7 +8,7 @@
 
 **Majik Signature Client** is the synchronous Rust application layer for [Majik Signature](https://github.com/Majikah/majik-signature-rs). It composes the Majik Key account client with signature-aware contacts, file operations, encrypted stamps, history, preferences, backups, and native-path streaming.
 
-Version **2.0.0** makes protocol V2 the default for new content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signatures. It preserves explicit V1 signing paths and version-dispatched verification for both protocol generations.
+The 2.x release line makes protocol V2 the default for new content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signatures. It preserves explicit V1 signing paths and version-dispatched verification for both protocol generations.
 
 The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` and exposes it through `keys()` / `keys_mut()`.
 
@@ -18,17 +18,17 @@ The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` a
 
 ## Install
 
-> **Release status:** This README documents the unreleased `2.2.0` source line. The latest published crate currently shown on docs.rs is `1.5.1`; it does not include the V2-default API described here. The command below will work once `2.2.0` is published.
+> **Release status:** This README documents the unreleased `2.3.0` source line. Crate `2.2.0` is published and contains the V2-default client and version-aware IPC APIs. The native-path V2 single-file streaming APIs described here will be available when `2.3.0` is published.
 
 ```sh
-cargo add majik-signature-client --version 2.2.0
+cargo add majik-signature-client --version 2.3.0
 ```
 
 Or declare it in `Cargo.toml`:
 
 ```toml
 [dependencies]
-majik-signature-client = "2.2.0"
+majik-signature-client = "2.3.0"
 ```
 
 The minimum supported Rust version is **1.92**.
