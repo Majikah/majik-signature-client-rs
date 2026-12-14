@@ -258,6 +258,8 @@ pub struct EncryptSignRoomFileArgs {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EncryptSignRoomFileDto {
+    /// Out-of-band Majik File record identifier; V4 does not embed this in its container.
+    pub record_id: String,
     pub file: BytesOutput,
     pub content_hash: String,
     pub original_name: String,

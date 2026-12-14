@@ -11,6 +11,11 @@
 - Make unsuffixed content, buffered-file, client batch, SignRoom session, and detached MJKSMAP batch signing methods V2-default (Ed25519 + ML-DSA-87 where applicable). Preserve legacy V1 signing through explicit `*_v1` methods and `Versioned*Options::V1` overrides; keep version-dispatched verification for both record versions. Native-path single-file and path-based batch streaming methods are explicitly suffixed `_v1` until V2 format-aware equivalents are available. Legacy MJKSMAP cosigning and the two-step V1 TSA workflow are also explicitly identified as V1.
 - Keep the existing IPC signing DTO commands on explicit V1 methods until a separately versioned V2 DTO surface is introduced.
 - Clarify that crate release version and on-wire signature protocol version are independent. Both V1 and V2 records remain supported.
+- Upgrade the Majik File dependency to 2.0.0 and make new encrypted application envelopes, stamps, and SignRoom files use MJKB V4 by default.
+- Use Majik File's first-party Majik Key decryption-identity adapter and preserve zeroizing ML-KEM secret handling.
+- Store V4 record IDs and application metadata separately from the V4 deterministic-CBOR container; return the SignRoom record ID through IPC and preserve legacy stamp `fileJson` compatibility so V1–V3 persisted records remain restorable.
+- Keep legacy V1–V3 decryption and log-envelope restoration compatible while preserving SignRoom's shared-recipient and plaintext-integrity checks.
+- Add integration coverage for V4 envelopes, V4 stamps, legacy V3 stamp restore/decryption, and shared multi-recipient SignRoom V4 containers.
 
 ## 1.6.0 - 2026-11-28
 
