@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 (unreleased)
+
+- Add a version-aware IPC adapter for V2-default text signing, V1/V2 text verification, embedded/detached file signing, and V1/V2-aware file verification.
+- Preserve the established V1 IPC commands and DTO shapes; expose new protocol-specific DTOs and operations additively, retaining complete V2 signature/envelope data instead of coercing it into V1 JSON models.
+- Resolve V2 signer references from local accounts and contacts or caller-supplied algorithm-tagged trusted public keys. Keep detached verification protocol-explicit and embedded verification auto-detectable.
+
 ## 2.0.0 (unreleased)
 
 - Prepare the Rust client for the 2.0.0 package line and publish complete crate metadata for crates.io/docs.rs.
