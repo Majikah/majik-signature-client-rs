@@ -1308,12 +1308,7 @@ mod tests {
 
         let mut verify_stream = StreamingFileOptions::default();
         let verification = client
-            .verify_file_embedded_stream_v2(
-                &signed,
-                None,
-                &context,
-                &mut verify_stream,
-            )
+            .verify_file_embedded_stream_v2(&signed, None, &context, &mut verify_stream)
             .expect("verify V2 file with SHA3-512");
         assert!(verification.valid, "{:?}", verification.reason);
 
