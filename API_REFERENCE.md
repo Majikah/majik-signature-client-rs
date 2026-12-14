@@ -309,7 +309,7 @@ default, whose metadata is deterministic CBOR rather than the legacy `MajikFileJ
 - `file_identity::identity_from_key` delegates Majik Key conversion to Majik File's
   `majik_key_to_decryption_identity` adapter. The returned ML-KEM secret material is held
   in zeroizing storage and requires an unlocked account.
-`file_identity::encrypt_envelope` returns base64 container bytes, a stable application
+- `file_identity::encrypt_envelope` returns base64 container bytes, a stable application
   `record_id`, the MJKB `format_version`, and optional legacy `file_json` metadata.
   For V4, `file_json` is `None`; callers persist the returned record ID separately.
 - New signature stamps are encrypted as V4. `StampJson.file_json` is optional so previously
