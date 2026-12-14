@@ -7,6 +7,7 @@
 use majik_file::{
     array_to_base64, base64_to_array, MajikFile, MajikFileCreateOptions,
     MajikFileCreationResult, MajikFileDecryptIdentity, MajikFileIdentity, MajikFileJson,
+    MjkbV4DistributionMode,
 };
 use majik_key::MajikKey;
 
@@ -51,6 +52,11 @@ pub(crate) fn extract_primary_created_container(
 
     match created {
         MajikFileCreationResult::V4(file) => {
+            if file.distribution != MjkbV4DistributionMode::Shared {
+                return Err(SignatureClientError::Invalid(
+                    "Expected shared MJKB V4 distribution for this application envelope".to_string(),
+                ));
+            }
             if file.containers.len() != 1 {
                 return Err(SignatureClientError::Invalid(format!(
                     "Expected exactly one shared MJKB V4 container, received {}",
