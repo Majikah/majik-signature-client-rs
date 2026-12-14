@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::error::{Result, SignatureClientError};
-use crate::file_identity::identity_from_key;
+use crate::file_identity::{extract_primary_created_container, identity_from_key};
 use crate::logs::types::now_iso;
 
 pub type SharedConnection = Arc<Mutex<Connection>>;
@@ -60,7 +60,9 @@ pub struct StampJson {
     pub data: String,
     pub timestamp: String,
     pub last_update: String,
-    pub file_json: MajikFileJson,
+    /// Legacy V1–V3 JSON metadata. Native V4 containers use CBOR and omit this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_json: Option<MajikFileJson>,
 }
 
 /// Everything about a stamp except its content: safe for events and lists.
@@ -96,7 +98,7 @@ pub struct MajikSignatureStamp {
     fingerprint: String,
     timestamp: String,
     last_update: String,
-    file_json: MajikFileJson,
+    file_json: Option<MajikFileJson>,
     encrypted: Vec<u8>,
     decrypted: Option<Zeroizing<Vec<u8>>>,
 }
@@ -127,29 +129,51 @@ impl MajikSignatureStamp {
             ));
         }
         let identity = options.identity;
+        let plaintext_size = options.data.len() as u64;
+        let requested_mime_type = options.mime_type.clone();
         let mut file_options = MajikFileCreateOptions::new(
             options.data,
             identity.fingerprint.clone(),
-            identity.clone(),
+            identity,
         );
         file_options.original_name = Some(name.clone());
-        file_options.mime_type = options.mime_type;
+        file_options.mime_type = requested_mime_type.clone();
         file_options.id = options.id;
-        let file = MajikFile::create(file_options)?;
-        let file_json = file.to_json()?;
-        let encrypted = file.to_binary_bytes()?.to_vec();
+
+        let created = extract_primary_created_container(MajikFile::create(file_options)?)?;
         let now = now_iso();
+        let mime_type = created
+            .file_json
+            .as_ref()
+            .and_then(|metadata| metadata.mime_type.clone())
+            .or(requested_mime_type);
+        let size_bytes = created
+            .file_json
+            .as_ref()
+            .map(|metadata| metadata.size_original)
+            .unwrap_or(plaintext_size);
+        let timestamp = created
+            .file_json
+            .as_ref()
+            .and_then(|metadata| metadata.timestamp.clone())
+            .unwrap_or_else(|| now.clone());
+        let last_update = created
+            .file_json
+            .as_ref()
+            .and_then(|metadata| metadata.last_update.clone())
+            .unwrap_or(now);
+
         Ok(Self {
-            id: file_json.id.clone(),
+            id: created.record_id,
             kind: options.kind,
             name,
-            mime_type: file_json.mime_type.clone(),
-            size_bytes: file_json.size_original,
+            mime_type,
+            size_bytes,
             fingerprint: identity.fingerprint.clone(),
-            timestamp: file_json.timestamp.clone().unwrap_or_else(|| now.clone()),
-            last_update: file_json.last_update.clone().unwrap_or(now),
-            file_json,
-            encrypted,
+            timestamp,
+            last_update,
+            file_json: created.file_json,
+            encrypted: created.binary,
             decrypted: None,
         })
     }

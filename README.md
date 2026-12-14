@@ -121,6 +121,24 @@ The current native-path single-file embedded/detached streaming signing APIs are
 
 The IPC `FileInput` boundary has its own limits: 1 GiB for a path-backed file by default, 64 MiB for inline Base64 input/output, and a 1 GiB aggregate limit for client IPC batch/revision inputs. These limits do not mean every direct byte-slice API silently reads a path or allocates the same way.
 
+## Encrypted file storage
+
+The client uses [Majik File 2.x](https://github.com/Majikah/majik-file-rust) for encrypted
+application data. New stamps, log envelopes, and SignRoom documents are created as **MJKB V4**
+containers by default. V4 stores authenticated metadata in deterministic CBOR rather than the
+legacy `MajikFileJson` record; the client persists the returned application record ID and
+its own stamp/log metadata separately.
+
+Existing V1–V3 containers remain readable through Majik File's version-dispatched decryption.
+Legacy stamp and log `fileJson` fields are still accepted when restoring older persisted data,
+but new V4 records omit that legacy JSON field. Signature protocol V1/V2 and MJKB container
+V1–V4 are independent version axes.
+
+The current SignRoom in-memory workflow intentionally creates one shared V4 container for the
+issuer and session-pinned recipients. Its plaintext size and integrity commitments remain
+enforced by the client. For large native-path operations, use the separate streaming APIs;
+the bounded in-memory Majik File facade is not a replacement for streaming.
+
 ## Storage and lifecycle
 
 - **Ephemeral:** `SignatureClient::in_memory()` is useful for tests, demonstrations, and intentionally volatile sessions.

@@ -299,3 +299,29 @@ Use `SignatureClientError::kind()` for a stable machine-readable category. File-
 | `streaming` | Format-aware native-path operations |
 | `tsa` | Pending and completed TSA workflows |
 | `v2` | V2-first and protocol-dispatched operations |
+
+
+## 13. Majik File integration
+
+The client depends on Majik File 2.0.0. New encrypted application envelopes use MJKB V4 by
+default, whose metadata is deterministic CBOR rather than the legacy `MajikFileJson` record.
+
+- `file_identity::identity_from_key` delegates Majik Key conversion to Majik File's
+  `majik_key_to_decryption_identity` adapter. The returned ML-KEM secret material is held
+  in zeroizing storage and requires an unlocked account.
+- `file_identity::encrypt_envelope` returns base64 container bytes, a stable application
+  `record_id`, the MJKB `format_version`, and optional legacy `file_json` metadata.
+  For V4, `file_json` is `None`; application metadata must be stored separately.
+- New signature stamps are encrypted as V4. `StampJson.file_json` is optional so previously
+  persisted V1–V3 stamp records continue to deserialize and decrypt.
+- SignRoom encryption uses a single shared V4 container for the issuer and pinned recipients.
+  Decryption uses Majik File's version-dispatched API, which reads legacy V1–V3 and V4.
+- History/log envelopes retain the legacy `fileJson` property only when it exists. V4 metadata
+  remains inside the encrypted MJKB container.
+
+The signature protocol version (V1/V2) is independent from the MJKB container version (V1–V4).
+Do not infer the signature record version from the encrypted container header, or vice versa.
+The current client-native-path single-file streaming signature methods are still explicit V1
+operations; V4 support in the buffered Majik File envelope/stamp/SignRoom paths does not silently
+upgrade those separate signature-streaming workflows.
+
