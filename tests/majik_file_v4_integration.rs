@@ -7,7 +7,7 @@ use majik_file::{
 };
 use majik_key::{MajikKey, MajikKeyCreateOptions, MnemonicLanguage};
 use majik_signature_client::file_identity::{
-    decrypt_envelope, encrypt_envelope, identity_from_key,
+    decrypt_envelope, encrypt_envelope, identity_from_key, MajikFileRecordJson,
 };
 use majik_signature_client::ipc::dto::{
     EncryptSignRoomFileArgs, SignRoomPublicEncryptionIdentityDto, SignRoomPublicRecipientDto,
@@ -103,10 +103,19 @@ fn log_envelopes_create_v4_and_round_trip() {
     assert_eq!(serialized["kind"], "file");
     assert_eq!(serialized["user_id"], identity.fingerprint);
     assert!(serialized.get("formatVersion").is_none());
+    if metadata.payload.stream.compression_applied {
+        assert_eq!(serialized["compression_alg"], "zstd");
+    } else {
+        assert!(serialized.get("compression_alg").is_none());
+    }
+    assert!(serialized.get("compression_level").is_none());
 
-    // This is the TS MajikFile.fromJSON(..., binary) hydration path.
+    // Deserialize the actual JSON shape before following the TS
+    // MajikFile.fromJSON(..., binary) hydration path.
+    let restored_record: MajikFileRecordJson =
+        serde_json::from_value(serialized).expect("deserialize MajikFile JSON");
     let mut restored_file = MajikFile::from_json(
-        file_json.clone().into(),
+        restored_record.into(),
         Some(binary.clone()),
     )
     .expect("restore V4 binary from the full JSON record");
@@ -155,6 +164,23 @@ fn stamps_create_v4_and_restore_legacy_v3_file_json() {
     assert_eq!(persisted["fileJson"]["schema_version"], FILE_SCHEMA_VERSION);
     assert_eq!(persisted["fileJson"]["kind"], "file");
     assert_eq!(persisted["fileJson"]["id"], stamp.id());
+
+    let stamp_record: MajikFileRecordJson =
+        serde_json::from_value(persisted["fileJson"].clone())
+            .expect("deserialize stamp MajikFile JSON");
+    let stamp_binary = BASE64
+        .decode(&stamp_json.data)
+        .expect("decode stamp MJKB bytes");
+    let mut hydrated_stamp_file = MajikFile::from_json(stamp_record.into(), Some(stamp_binary))
+        .expect("restore stamp V4 binary from its fileJson");
+    hydrated_stamp_file
+        .decrypt_hydrate(MajikFileDecryptIdentity::from(&identity), None)
+        .expect("hydrate stamp V4 plaintext");
+    assert_eq!(
+        hydrated_stamp_file.decrypted_file(),
+        Some(plaintext.as_slice())
+    );
+
     let restored_json: StampJson =
         serde_json::from_value(persisted).expect("restore V4 stamp JSON");
     let restored = MajikSignatureStamp::from_json(restored_json).expect("hydrate V4 stamp");
