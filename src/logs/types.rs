@@ -1,8 +1,8 @@
 //! History and user-activity log entries. The serde attributes reproduce the TS JSON exactly,
 //! including its inconsistent naming (`reference_id` is snake_case, `historyType` is camelCase).
 //!
-//! `data` is a base64 encrypted `.mjkb` payload. Legacy `fileJson` metadata is retained
-//! when present; native V4 CBOR metadata remains inside the encrypted container.
+//! `data` is a base64 encrypted `.mjkb` payload. `fileJson` always contains the
+//! complete schema-v1 Majik File record for newly created V4 envelopes, matching TS.
 
 use jiff::Timestamp;
 use majik_file::MajikFileIdentity;
@@ -118,14 +118,7 @@ fn apply_envelope(
                 Some(reference_id),
                 None,
             )?;
-            let file_json = match sealed.file_json {
-                Some(metadata) => Some(serde_json::to_value(metadata)?),
-                None => Some(serde_json::json!({
-                    "format": "MJKB",
-                    "formatVersion": sealed.format_version,
-                    "recordId": sealed.record_id,
-                })),
-            };
+            let file_json = Some(serde_json::to_value(sealed.file_json)?);
             Ok((Some(sealed.data_base64), file_json))
         }
     }
