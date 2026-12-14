@@ -123,8 +123,7 @@ pub(crate) struct V4RecordContext {
 impl V4RecordContext {
     /// Capture the raw-input metadata before `MajikFile::create` consumes its options.
     pub(crate) fn from_options(options: &MajikFileCreateOptions) -> Self {
-        let recipients =
-            deduplicate_recipients(&options.recipients, &options.identity.fingerprint);
+        let recipients = deduplicate_recipients(&options.recipients, &options.identity.fingerprint);
         let mut participants = Vec::with_capacity(recipients.len() + 1);
         participants.push(options.identity.public_key.clone());
         participants.extend(recipients.into_iter().map(|recipient| recipient.public_key));
@@ -297,8 +296,7 @@ pub fn encrypt_envelope(
     options.mime_type = mime_type.map(str::to_string);
     let v4_context = V4RecordContext::from_options(&options);
 
-    let created =
-        extract_primary_created_container(MajikFile::create(options)?, v4_context)?;
+    let created = extract_primary_created_container(MajikFile::create(options)?, v4_context)?;
     Ok(EncryptedEnvelope {
         data_base64: array_to_base64(&created.binary),
         record_id: created.record_id,
