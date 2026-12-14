@@ -2,8 +2,8 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine as _;
 use majik_file::{
     MajikFile, MajikFileCreateOptions, MajikFileCreationResult, MajikFileDecryptIdentity,
-    MajikFileFormatVersion, MajikFileV4, MjkbV4DistributionMode, DEFAULT_CIPHER_ALG, DEFAULT_KEM_ALG,
-    FILE_KIND, FILE_SCHEMA_VERSION,
+    MajikFileFormatVersion, MajikFileV4, MjkbV4DistributionMode,
+    DEFAULT_CIPHER_ALG, DEFAULT_KEM_ALG, FILE_KIND, FILE_SCHEMA_VERSION,
 };
 use majik_key::{MajikKey, MajikKeyCreateOptions, MnemonicLanguage};
 use majik_signature_client::file_identity::{
@@ -97,7 +97,7 @@ fn log_envelopes_create_v4_and_round_trip() {
     assert_eq!(serialized["user_id"], identity.fingerprint);
     assert!(serialized.get("formatVersion").is_none());
     // TypeScript's MajikFile.toJSON() intentionally omits compression_alg.
-    // The V4 authenticated CBOR payload remains authoritative for compression. 
+    // The V4 authenticated CBOR payload remains authoritative for compression.
     assert!(serialized.get("compression_alg").is_none());
     assert!(serialized.get("compression_level").is_none());
 
