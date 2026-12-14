@@ -1,6 +1,14 @@
 # Changelog
 
-## 2.2.0 (unreleased)
+## 3.0.0 (unreleased)
+
+- Make unsuffixed native-path single-file embedded/detached signing and verification V2-default, matching the V2-default client API. Preserve V1 compatibility through explicit `*_v1` methods.
+- Add V2-native embedded and detached single-file streaming operations over the existing format-aware native-path readers and atomic writers.
+- Add V2 native-path verification with algorithm-tagged content hashing, signer trust-source reporting, revision/policy/seal integrity checks, cancellation, progress, and caller-configurable size limits.
+- Generate protocol timestamps in the same canonical millisecond-precision UTC ISO 8601 form used by the TypeScript implementation.
+- This major release updates the unsuffixed streaming verification method signatures and return types; callers retaining legacy V1 behavior should migrate to the explicit `*_v1` methods.
+
+## 2.2.0
 
 - Add a version-aware IPC adapter for V2-default text signing, V1/V2 text verification, embedded/detached file signing, and V1/V2-aware file verification.
 - Preserve the established V1 IPC commands and DTO shapes; expose new protocol-specific DTOs and operations additively, retaining complete V2 signature/envelope data instead of coercing it into V1 JSON models.

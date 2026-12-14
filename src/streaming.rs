@@ -3,16 +3,18 @@
 //! These APIs are intentionally separate from the legacy `FileInput::load()` path, which
 //! materialises inputs into `Vec<u8>` and keeps its existing 1 GiB safety ceiling. Streaming
 //! operations accept native paths, use fixed-size buffers, and never return the source file as
-//! base64. The explicitly named `*_v1` single-file embedded/detached signing and verification
-//! surface below is V1-only;
-//! V2-default buffered signing is exposed separately through `crate::v2`. V2 reader-based content
-//! and batch operations are provided by their dedicated APIs. Format-aware rewriting covers PDF,
+//! base64. Explicit `*_v1` single-file operations preserve the legacy V1 format;
+//! versioned `*_v2` operations provide V2-native embedded/detached signing and verification.
+//! Both implementations share bounded-memory, format-aware file readers. Format-aware rewriting covers PDF,
 //! ISO-BMFF (MP4/MOV), PNG/JPEG, MP3, FLAC,
 //! WAV, and universal-trailer containers such as Matroska/WebM. Only bounded container metadata
 //! is held in memory; large image, audio, and video payloads are copied and hashed in chunks.
 
 mod media;
 mod office;
+mod versioned;
+
+pub use versioned::{StreamingDetachedSignResultV2, StreamingEmbeddedSignResultV2};
 
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -2457,8 +2459,10 @@ impl SignatureClient {
         })
     }
 
-    /// Verify a file path against a detached `.mjksig` sidecar without loading the media bytes.
-    pub fn verify_file_detached_stream(
+    /// Verify a V1 file path against a detached `.mjksig` sidecar without loading the media bytes.
+    ///
+    /// This compatibility method is explicitly named `verify_file_detached_stream_v1`.
+    pub fn verify_file_detached_stream_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         envelope_path: impl AsRef<Path>,
@@ -2748,8 +2752,10 @@ impl SignatureClient {
         })
     }
 
-    /// Verify an embedded media/document path by reading its canonical unsigned representation.
-    pub fn verify_file_embedded_stream(
+    /// Verify a V1 embedded media/document path by reading its canonical unsigned representation.
+    ///
+    /// This compatibility method is explicitly named `verify_file_embedded_stream_v1`.
+    pub fn verify_file_embedded_stream_v1(
         &mut self,
         input_path: impl AsRef<Path>,
         target: &VerifyTarget<'_>,

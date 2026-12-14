@@ -8,7 +8,7 @@
 
 **Majik Signature Client** is the synchronous Rust application layer for [Majik Signature](https://github.com/Majikah/majik-signature-rs). It composes the Majik Key account client with signature-aware contacts, file operations, encrypted stamps, history, preferences, backups, and native-path streaming.
 
-Version **2.0.0** makes protocol V2 the default for new content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signatures. It preserves explicit V1 signing paths and version-dispatched verification for both protocol generations.
+The 2.x release line makes protocol V2 the default for new content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signatures. It preserves explicit V1 signing paths and version-dispatched verification for both protocol generations.
 
 The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` and exposes it through `keys()` / `keys_mut()`.
 
@@ -18,17 +18,17 @@ The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` a
 
 ## Install
 
-> **Release status:** This README documents the unreleased `2.2.0` source line. The latest published crate currently shown on docs.rs is `1.5.1`; it does not include the V2-default API described here. The command below will work once `2.2.0` is published.
+> **Release status:** This README documents the unreleased `3.0.0` source line. Crate `2.2.0` is published; `3.0.0` makes native-path single-file streaming V2-default while preserving legacy V1 operations under explicit `*_v1` names.
 
 ```sh
-cargo add majik-signature-client --version 2.2.0
+cargo add majik-signature-client --version 3.0.0
 ```
 
 Or declare it in `Cargo.toml`:
 
 ```toml
 [dependencies]
-majik-signature-client = "2.2.0"
+majik-signature-client = "3.0.0"
 ```
 
 The minimum supported Rust version is **1.92**.
@@ -102,7 +102,7 @@ The crate supports both protocol generations. In 2.0.0, the normal unsuffixed co
 - `sign_batch_detached(...)` creates a V2 MJKSMAP or separate V2 detached sidecars; use `sign_batch_detached_v1(...)` only for legacy V1 MJKSMAP output.
 - Pass `VersionedSignOptions::V1(...)`, `VersionedFileSignOptions::V1(...)`, or `VersionedDetachedFileSignOptions::V1(...)` for legacy V1 output.
 - The prior V1 content, buffered-file, batch, and SignRoom session signing methods remain available with explicit `*_v1` names, including `sign_v1`, `sign_text_v1`, `sign_file_v1`, `sign_file_detached_v1`, `batch_sign_files_v1`, `sign_session_file_v1`, and `sign_batch_detached_v1`.
-- Other V1-only operations use explicit names too: native-path streaming signers end in `_v1`, while `cosign_mjks_map_v1` and the two-step TSA methods ending in `_v1` remain legacy workflows.
+- Native-path single-file streaming follows the same default: unsuffixed sign/verify methods use V2; legacy V1 operations end in `_v1`. `cosign_mjks_map_v1` and the two-step TSA methods ending in `_v1` remain legacy workflows.
 - `verify_versioned(...)` and `verify_file_versioned(...)` dispatch according to the declared record version. Detached verification takes an explicit V1 or V2 envelope input.
 - The older unsuffixed verification functions such as `verify` and `verify_file` are still V1-specific; use version-dispatched verification for V2 records.
 
@@ -117,7 +117,7 @@ The crate supports both protocol generations. In 2.0.0, the normal unsuffixed co
 | Sign/verify very large files by native path | `streaming` methods | Fixed-size chunks; source file is not converted to a full `Vec<u8>` or Base64 payload. |
 | Sign a file set into an MJKSMAP manifest | `mjks` or V2 streaming batch methods | Buffered and path-backed variants are available. |
 
-The current native-path single-file embedded/detached streaming signing APIs are explicitly named `*_v1` because they still use the V1 format and legacy V1 options; they are not silently upgraded by the buffered V2-default APIs. The path-based V1 MJKSMAP batch function is `sign_batch_detached_paths_stream_v1`; the V2 streaming batch API accepts reader inputs through `sign_batch_detached_v2_stream`. The core `majik-signature` crate provides V2 reader-based content signing, while this client exposes a dedicated V2 streaming batch method; the client does not yet provide a V2 format-aware native-path single-file embed/detach operation. Streaming uses a default 1 MiB chunk and supports caller-selected chunks from 64 KiB to 64 MiB. You can set a maximum input size, cancellation flag, and progress callback. Format-aware path streaming covers the implemented PDF, MP4/MOV, PNG/JPEG, MP3, FLAC, WAV, Office/ODF, and Matroska/WebM handlers; unsupported formats or layouts are rejected rather than silently treated as equivalent. See [API_REFERENCE.md](API_REFERENCE.md#6-native-path-streaming) for support notes.
+Native-path single-file streaming follows the same V2-default convention as the rest of the client. Use unsuffixed `sign_file_embedded_stream`, `sign_file_detached_stream`, `verify_file_embedded_stream`, and `verify_file_detached_stream` for V2. Equivalent explicit `*_v2` aliases remain available, while legacy V1 signing and verification use `*_v1` names. The V1 path-based MJKSMAP batch function remains `sign_batch_detached_paths_stream_v1`; V2 streaming batch input is reader-based through `sign_batch_detached_v2_stream`. Native-path single-file operations use the same format-aware canonical readers, fixed-size chunks, cancellation, progress, optional size ceilings, and atomic output publication. V2 retains algorithm-tagged content hashes and checks policy, revision-chain, signature-revision, and seal integrity without converting the file to a full `Vec<u8>` or Base64 payload. Default chunk size is 1 MiB and supported overrides are 64 KiB through 64 MiB. Format-aware path streaming covers PDF, MP4/MOV, PNG/JPEG, MP3, FLAC, WAV, Office/ODF, and Matroska/WebM handlers; unsupported formats or layouts are rejected rather than silently treated as equivalent. See [API_REFERENCE.md](API_REFERENCE.md#6-native-path-streaming) for support notes.
 
 The IPC `FileInput` boundary has its own limits: 1 GiB for a path-backed file by default, 64 MiB for inline Base64 input/output, and a 1 GiB aggregate limit for client IPC batch/revision inputs. These limits do not mean every direct byte-slice API silently reads a path or allocates the same way.
 
