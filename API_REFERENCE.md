@@ -309,15 +309,19 @@ default, whose metadata is deterministic CBOR rather than the legacy `MajikFileJ
 - `file_identity::identity_from_key` delegates Majik Key conversion to Majik File's
   `majik_key_to_decryption_identity` adapter. The returned ML-KEM secret material is held
   in zeroizing storage and requires an unlocked account.
-- `file_identity::encrypt_envelope` returns base64 container bytes, a stable application
+`file_identity::encrypt_envelope` returns base64 container bytes, a stable application
   `record_id`, the MJKB `format_version`, and optional legacy `file_json` metadata.
-  For V4, `file_json` is `None`; application metadata must be stored separately.
+  For V4, `file_json` is `None`; callers persist the returned record ID separately.
 - New signature stamps are encrypted as V4. `StampJson.file_json` is optional so previously
   persisted V1–V3 stamp records continue to deserialize and decrypt.
 - SignRoom encryption uses a single shared V4 container for the issuer and pinned recipients.
   Decryption uses Majik File's version-dispatched API, which reads legacy V1–V3 and V4.
-- History/log envelopes retain the legacy `fileJson` property only when it exists. V4 metadata
-  remains inside the encrypted MJKB container.
+- History/log envelopes retain legacy `fileJson` metadata when it exists. For V4, the
+  `fileJson` slot carries a small version-tagged application descriptor (`format`,
+  `formatVersion`, and `recordId`); the authenticated file metadata remains inside the
+  encrypted MJKB container.
+- The SignRoom encryption DTO returns `recordId` separately because V4 does not embed
+  application record identifiers in the container.
 
 The signature protocol version (V1/V2) is independent from the MJKB container version (V1–V4).
 Do not infer the signature record version from the encrypted container header, or vice versa.

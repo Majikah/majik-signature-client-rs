@@ -135,9 +135,11 @@ but new V4 records omit that legacy JSON field. Signature protocol V1/V2 and MJK
 V1–V4 are independent version axes.
 
 The current SignRoom in-memory workflow intentionally creates one shared V4 container for the
-issuer and session-pinned recipients. Its plaintext size and integrity commitments remain
-enforced by the client. For large native-path operations, use the separate streaming APIs;
-the bounded in-memory Majik File facade is not a replacement for streaming.
+issuer and session-pinned recipients. Its IPC result returns the out-of-band Majik File record
+ID alongside the encrypted bytes so the caller can persist that identifier with the session
+record. Its plaintext size and integrity commitments remain enforced by the client. For large
+native-path operations, use the separate streaming APIs; the bounded in-memory Majik File
+facade is not a replacement for streaming.
 
 ## Storage and lifecycle
 
