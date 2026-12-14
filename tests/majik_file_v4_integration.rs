@@ -114,11 +114,8 @@ fn log_envelopes_create_v4_and_round_trip() {
     // MajikFile.fromJSON(..., binary) hydration path.
     let restored_record: MajikFileRecordJson =
         serde_json::from_value(serialized).expect("deserialize MajikFile JSON");
-    let mut restored_file = MajikFile::from_json(
-        restored_record.into(),
-        Some(binary.clone()),
-    )
-    .expect("restore V4 binary from the full JSON record");
+    let mut restored_file = MajikFile::from_json(restored_record.into(), Some(binary.clone()))
+        .expect("restore V4 binary from the full JSON record");
     restored_file
         .decrypt_hydrate(MajikFileDecryptIdentity::from(&identity), None)
         .expect("hydrate decrypted V4 file");
@@ -168,9 +165,8 @@ fn stamps_create_v4_and_restore_legacy_v3_file_json() {
     assert_eq!(persisted["fileJson"]["kind"], "file");
     assert_eq!(persisted["fileJson"]["id"], stamp.id());
 
-    let stamp_record: MajikFileRecordJson =
-        serde_json::from_value(persisted["fileJson"].clone())
-            .expect("deserialize stamp MajikFile JSON");
+    let stamp_record: MajikFileRecordJson = serde_json::from_value(persisted["fileJson"].clone())
+        .expect("deserialize stamp MajikFile JSON");
     let stamp_binary = BASE64
         .decode(&stamp_json.data)
         .expect("decode stamp MJKB bytes");
@@ -274,8 +270,14 @@ fn signroom_encrypts_one_shared_v4_container_for_all_pinned_recipients() {
     assert_eq!(result.file_json.id, result.record_id);
     assert_eq!(result.file_json.schema_version, FILE_SCHEMA_VERSION);
     assert_eq!(result.file_json.kind, FILE_KIND);
-    assert_eq!(result.file_json.original_name.as_deref(), Some("contract.pdf"));
-    assert_eq!(result.file_json.mime_type.as_deref(), Some("application/pdf"));
+    assert_eq!(
+        result.file_json.original_name.as_deref(),
+        Some("contract.pdf")
+    );
+    assert_eq!(
+        result.file_json.mime_type.as_deref(),
+        Some("application/pdf")
+    );
     assert_eq!(result.file_json.size_original, plaintext.len() as u64);
     assert_eq!(result.file_json.size_stored, binary.len() as u64);
     assert_eq!(result.file_json.participants.len(), 2);
