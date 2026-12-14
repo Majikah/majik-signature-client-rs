@@ -5,8 +5,6 @@
 //! The JSON schema version is independent of the MJKB binary version. Legacy
 //! V1–V3 records are converted without dropping their metadata.
 
-use std::collections::HashSet;
-
 use majik_file::{
     array_to_base64, base64_to_array, deduplicate_recipients, MajikFile, MajikFileCreateOptions,
     MajikFileCreationResult, MajikFileDecryptIdentity, MajikFileIdentity, MajikFileJson,
@@ -116,7 +114,6 @@ impl From<MajikFileRecordJson> for MajikFileJson {
 /// JSON record after the V4 binary has been produced.
 #[derive(Debug, Clone)]
 pub(crate) struct V4RecordContext {
-    original_name: Option<String>,
     size_original: u64,
     file_hash: String,
     participants: Vec<String>,
@@ -126,16 +123,13 @@ pub(crate) struct V4RecordContext {
 impl V4RecordContext {
     /// Capture the raw-input metadata before `MajikFile::create` consumes its options.
     pub(crate) fn from_options(options: &MajikFileCreateOptions) -> Self {
-        let recipients = deduplicate_recipients(
-            &options.recipients,
-            &options.identity.fingerprint,
-        );
+        let recipients =
+            deduplicate_recipients(&options.recipients, &options.identity.fingerprint);
         let mut participants = Vec::with_capacity(recipients.len() + 1);
         participants.push(options.identity.public_key.clone());
         participants.extend(recipients.into_iter().map(|recipient| recipient.public_key));
 
         Self {
-            original_name: options.original_name.clone(),
             size_original: options.data.len() as u64,
             file_hash: sha256_hex(&options.data),
             participants,
