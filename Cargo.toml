@@ -1,6 +1,6 @@
 [package]
 name = "majik-signature-client"
-version = "3.0.0"
+version = "2.3.0"
 edition = "2021"
 rust-version = "1.92"
 description = "High-level Rust client for versioned Majik Signature signing, verification, contacts, persistence, and bounded-memory streaming."

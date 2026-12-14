@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.0.0 (unreleased)
+## 2.3.0 (unreleased)
 
 - Make unsuffixed native-path single-file embedded/detached signing and verification V2-default, matching the V2-default client API. Preserve V1 compatibility through explicit `*_v1` methods.
 - Add V2-native embedded and detached single-file streaming operations over the existing format-aware native-path readers and atomic writers.
