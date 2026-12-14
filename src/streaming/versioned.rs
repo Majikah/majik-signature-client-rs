@@ -766,6 +766,7 @@ fn verify_v2_envelope_stream(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn copy_source_segment_v2(
     file: &mut std::fs::File,
     output: &mut std::fs::File,
