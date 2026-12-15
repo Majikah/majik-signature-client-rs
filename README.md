@@ -18,7 +18,7 @@ The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` a
 
 ## Install
 
-> **Release status:** This README documents the unreleased `2.3.1` source line. Crate `2.2.0` is published; `2.3.0` makes native-path single-file streaming V2-default while preserving legacy V1 operations under explicit `*_v1` names.
+> **Release status:** This README documents the unreleased `2.3.1` source line. Crate `2.3.0` is published and makes native-path single-file streaming V2-default while preserving legacy V1 operations under explicit `*_v1` names. Version `2.3.1` adds V2 prior-path revisions and native-path MJKSMAP batch streaming.
 
 ```sh
 cargo add majik-signature-client --version 2.3.1
