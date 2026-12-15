@@ -6,7 +6,7 @@ use majik_signature::protocol::v1::signature::MajikSignature;
 use majik_signature::{
     BatchFileInput, BatchSignFailure, BatchSignOptions, BatchSignResult, BatchVerifyInput,
     BatchVerifyOptions, BatchVerifySummary, EmbedOptions, EnvelopeInfo, EnvelopeInput,
-    FileVerifyResult, FileVerifyStatus, MajikSignatureEnvelope, MajikSignatureMap, MjksMapEntry,
+    FileVerifyResult, FileVerifyStatus, FileVerifyResultV2, BatchVerifySummaryV2, MajikSignatureEnvelope, MajikSignatureMap, MjksMapEntry,
     MjksMapJSON, MjksMapResolveStatus, OrderEntry, OrderOptions, SignDetachedOptions,
     SignatureOrderResult,
 };
@@ -61,6 +61,17 @@ pub struct MapVerifyResult {
     pub summary: BatchVerifySummary,
     /// Map entries with no matching file in the batch (only filled when all must be present).
     pub missing_from_batch: Vec<String>,
+}
+
+/// V2 MJKSMAP verification result matching the TypeScript client contract.
+#[derive(Debug, Clone)]
+pub struct MjksMapVerifyResultV2 {
+    pub results: Vec<FileVerifyResultV2>,
+    pub summary: BatchVerifySummaryV2,
+    /// Manifest entries that were not represented by the supplied batch.
+    pub missing_from_batch: Vec<String>,
+    /// True when at least one independent expected signer was supplied.
+    pub trusted_keys: bool,
 }
 
 #[derive(Debug, Clone, Default)]
