@@ -5,7 +5,7 @@
 
 use super::*;
 use super::versioned::{
-    build_rewrite_plan_v2, emit_v2_sign_result, ensure_embedded_v2_handler,
+    build_rewrite_plan_v2, ensure_embedded_v2_handler,
     parse_plan_envelope_v2, resolve_v2_envelope_input, validate_v2_existing_envelope,
     verify_v2_envelope_stream,
 };
@@ -14,7 +14,7 @@ use majik_signature::protocol::v2::mjksmap::MajikSignatureMapV2;
 use majik_signature::{
     BatchSignOptionsV2, BatchSignResultV2, BatchStreamingOptionsV2,
     BatchStreamingProgressV2, BatchStreamingVerifyOptionsV2, EnvelopeInputV2,
-    FileVerifyResultV2, SignFileV2Options, StreamingBatchFileInputV2,
+    SignFileV2Options, StreamingBatchFileInputV2,
     StreamingBatchVerifyInputV2, VerifyFileV2Options,
 };
 
