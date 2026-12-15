@@ -87,7 +87,7 @@ pub use hooks::SigHooks;
 /// Shared database connection type exported by the log repositories.
 pub use logs::repo::SharedConnection;
 /// Supported MJKSMAP input forms.
-pub use mjks::MjksMapInput;
+pub use mjks::{MjksMapInput, MjksMapVerifyResultV2};
 /// User application preferences.
 pub use prefs::UserAppPreferences;
 /// Shared client state and the activity-log capacity limit.
@@ -98,10 +98,11 @@ pub use signing::{OpContext, SigInput, SignResult, SignerRef, VerifyResult, Veri
 pub use stamps::{MajikSignatureStamp, StampAssetKind, StampJson, StampMeta};
 /// Public streaming option, result, file-handle, progress, and atomic-write helpers.
 pub use streaming::{
-    write_atomic_bytes, write_atomic_with, BatchStreamingFileOptions, OpenedStreamFile,
-    StreamingBatchPathInput, StreamingBatchProgress, StreamingDetachedSignResult,
-    StreamingDetachedSignResultV2, StreamingEmbeddedSignResult, StreamingEmbeddedSignResultV2,
-    StreamingFileOptions, StreamingOutput,
+    write_atomic_bytes, write_atomic_with, BatchStreamingFileOptions,
+    MjksMapStreamingVerifyOptionsV2, OpenedStreamFile, StreamingBatchPathInput,
+    StreamingBatchProgress, StreamingDetachedSignResult, StreamingDetachedSignResultV2,
+    StreamingEmbeddedSignResult, StreamingEmbeddedSignResultV2, StreamingFileOptions,
+    StreamingOutput,
 };
 /// V2 signer references and signing results.
 pub use v2::{

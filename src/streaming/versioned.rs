@@ -99,7 +99,7 @@ fn build_fallback_rewrite_plan(source: &OpenedStreamFile) -> Result<RewritePlan>
     })
 }
 
-fn build_rewrite_plan_v2(
+pub(super) fn build_rewrite_plan_v2(
     source: &OpenedStreamFile,
     cancellation: Option<&std::sync::atomic::AtomicBool>,
     force_fallback: bool,
@@ -119,7 +119,7 @@ fn build_rewrite_plan_v2(
     }
 }
 
-fn ensure_embedded_v2_handler(plan: &RewritePlan) -> Result<()> {
+pub(super) fn ensure_embedded_v2_handler(plan: &RewritePlan) -> Result<()> {
     if matches!(
         plan.handler,
         "PDF"
@@ -174,14 +174,18 @@ fn parse_v2_embedded_payload(payload: &str) -> Result<MajikSignatureEnvelopeV2> 
     }
 }
 
-fn parse_plan_envelope_v2(plan: &RewritePlan) -> Result<Option<MajikSignatureEnvelopeV2>> {
+pub(super) fn parse_plan_envelope_v2(
+    plan: &RewritePlan,
+) -> Result<Option<MajikSignatureEnvelopeV2>> {
     plan.envelope_payload
         .as_deref()
         .map(parse_v2_embedded_payload)
         .transpose()
 }
 
-fn resolve_v2_envelope_input(input: &EnvelopeInputV2) -> Result<MajikSignatureEnvelopeV2> {
+pub(super) fn resolve_v2_envelope_input(
+    input: &EnvelopeInputV2,
+) -> Result<MajikSignatureEnvelopeV2> {
     match input {
         EnvelopeInputV2::Json(value) => Ok(MajikSignatureEnvelopeV2::from_json((**value).clone())?),
         EnvelopeInputV2::Envelope(value) => Ok((**value).clone()),
@@ -189,7 +193,7 @@ fn resolve_v2_envelope_input(input: &EnvelopeInputV2) -> Result<MajikSignatureEn
     }
 }
 
-fn validate_v2_existing_envelope(envelope: &MajikSignatureEnvelopeV2) -> Result<()> {
+pub(super) fn validate_v2_existing_envelope(envelope: &MajikSignatureEnvelopeV2) -> Result<()> {
     if envelope.is_sealed() {
         return Err(SignatureClientError::Invalid(
             "Cannot append a signature to a sealed V2 envelope".into(),
@@ -392,7 +396,11 @@ fn sign_v2_plan(
             envelope.assert_can_sign(&expected)?;
 
             let policy_hash = match envelope.policy() {
-                Some(policy) if policy.version == 1 && envelope.signatures().is_empty() => {
+                // The issuer must repeat the policy commitment on every signature
+                // it creates, including a later revision by the same issuer.
+                Some(policy)
+                    if policy.version == 1 && policy.issuer_signer_id == expected.signer_id =>
+                {
                     Some(MajikSignatureEnvelopeV2::hash_policy(
                         policy,
                         &algorithms,
@@ -487,7 +495,7 @@ fn sign_v2_plan(
     Ok((signature, envelope, signing_context.fingerprint))
 }
 
-fn emit_v2_sign_result(
+pub(super) fn emit_v2_sign_result(
     client: &mut SignatureClient,
     signature: &MajikSignatureRecordV2,
     envelope: &MajikSignatureEnvelopeV2,
@@ -542,7 +550,7 @@ fn verify_one_v2_reader(
     )
 }
 
-fn verify_v2_envelope_stream(
+pub(super) fn verify_v2_envelope_stream(
     envelope: &MajikSignatureEnvelopeV2,
     source: &OpenedStreamFile,
     plan: &RewritePlan,

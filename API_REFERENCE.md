@@ -179,7 +179,7 @@ The `streaming` module is for native files that should not be loaded into a larg
 
 ### Methods
 
-Unsuffixed native-path single-file sign/verify methods default to V2, matching the rest of the client. Explicit `*_v2` aliases are available for call sites that prefer a protocol marker. Legacy V1 single-file operations retain their explicit `*_v1` suffix and V1 result/option types. All variants use the same format-aware canonical readers and do not route file content through the buffered 1 GiB input path. The V1 path-based batch operation is `sign_batch_detached_paths_stream_v1`; use `sign_batch_detached_v2_stream` with V2 reader inputs for V2 batch output.
+Unsuffixed native-path single-file sign/verify methods default to V2, matching the rest of the client. Explicit `*_v2` aliases are available for call sites that prefer a protocol marker. Legacy V1 single-file operations retain their explicit `*_v1` suffix and V1 result/option types. All variants use the same format-aware canonical readers and do not route file content through the buffered 1 GiB input path. V2 prior-file-path revision methods verify the previous file from a native path before continuing the V2 envelope. V2 native-path batch methods adapt the format-aware canonical readers to the core V2 MJKSMAP reader API.
 
 V2-default native-path single-file operations:
 
@@ -196,6 +196,10 @@ Explicit V2 aliases:
 - `sign_file_detached_stream_v2_with_tsa`
 - `verify_file_embedded_stream_v2`
 - `verify_file_detached_stream_v2`
+- `sign_file_embedded_stream_with_prior_v2`
+- `sign_file_detached_stream_with_prior_v2`
+- `sign_batch_detached_paths_stream_v2`
+- `verify_v2_mjks_map_paths_stream`
 
 Explicit V1 compatibility operations:
 
@@ -206,10 +210,11 @@ Explicit V1 compatibility operations:
 - `sign_file_embedded_stream_with_prior_v1`
 - `verify_file_embedded_stream_v1`
 - `sign_batch_detached_paths_stream_v1`
-
-Shared V2 MJKSMAP and streaming helpers:
-
 - `verify_mjks_map_paths_stream`
+
+The V2 batch APIs return BatchSignResultV2 for signing and MjksMapVerifyResultV2 for map verification. The verification result preserves the TypeScript client fields: per-file results, aggregate summary, missing manifest entries, and whether independent trusted keys were supplied. Embedded-only verification must be explicitly enabled with allow_embedded_signers; otherwise provide algorithm-indexed trusted signer descriptors. The native-path V2 verifier accepts MjksMapStreamingVerifyOptionsV2, including mime_type (used only when an input has no explicit MIME override), force_fallback, and required_algorithms. The latter is an exact algorithm-set policy applied to every selected signer record; None disables it.
+
+Shared streaming helpers:
 - `write_atomic_with` / `write_atomic_bytes`
 
 Default chunk size is 1 MiB. Valid chunk sizes are 64 KiB through 64 MiB. The default does not impose a total file-size ceiling; set `max_bytes` or `max_bytes_per_file` for application-specific bounds. Cancellation is checked between reads/preparation steps, not as an asynchronous interrupt.

@@ -1,6 +1,14 @@
 # Changelog
 
-## 2.3.0 (unreleased)
+## 2.3.1 (unreleased)
+
+- Add V2-native prior-file-path embedded and detached streaming revisions. Prior files are verified from bounded readers before their V2 envelope is continued.
+- Add format-aware native-path V2 MJKSMAP/batch streaming signing and verification using the existing canonical file readers.
+- Preserve bounded-memory processing, cancellation, per-file progress, size limits, source-change detection, and V2-aware signing/verification history for native-path batches.
+- Align native-path V2 MJKSMAP verification options with the TypeScript client: global MIME fallback, forced generic canonicalization, and exact required signature-algorithm policy.
+
+
+## 2.3.0
 
 - Make unsuffixed native-path single-file embedded/detached signing and verification V2-default, matching the V2-default client API. Preserve V1 compatibility through explicit `*_v1` methods.
 - Add V2-native embedded and detached single-file streaming operations over the existing format-aware native-path readers and atomic writers.

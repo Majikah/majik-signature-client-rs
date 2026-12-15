@@ -12,6 +12,7 @@
 
 mod media;
 mod office;
+mod v2_paths;
 mod versioned;
 
 pub use versioned::{StreamingDetachedSignResultV2, StreamingEmbeddedSignResultV2};
@@ -31,9 +32,11 @@ use majik_signature::protocol::v1::signature::MajikSignature;
 pub use majik_signature::StreamingBatchProgress;
 use majik_signature::{
     bytes_to_base64, parse_embedded_envelope, serialize_embedded_envelope, BatchSignOptions,
-    BatchSignResult, BatchStreamingOptions as CoreBatchStreamingOptions, BatchVerifyOptions,
-    EnvelopeInput, FileVersion, MajikSignatureEnvelope, SignOptions, StreamingBatchFileInput,
-    StreamingBatchVerifyInput, StreamingHashOptions, StreamingHashProgress,
+    BatchSignResult, BatchStreamingOptions as CoreBatchStreamingOptions,
+    BatchStreamingVerifyOptionsV2 as CoreBatchStreamingVerifyOptionsV2, BatchVerifyOptions,
+    EnvelopeInput, ExpectedSignerV2, FileVersion, MajikSignatureEnvelope, SignOptions,
+    StreamingBatchFileInput, StreamingBatchVerifyInput, StreamingHashOptions,
+    StreamingHashProgress,
 };
 use sha2::{Digest, Sha256};
 
@@ -133,6 +136,42 @@ pub struct StreamingBatchPathInput {
     pub source_path: PathBuf,
     /// Optional MIME override; otherwise inferred from the source filename.
     pub mime_type: Option<String>,
+}
+
+/// Native-path V2 MJKSMAP verification controls aligned with the TypeScript client.
+#[derive(Debug, Clone, Default)]
+pub struct MjksMapStreamingVerifyOptionsV2 {
+    /// Independently trusted signer key sets. Empty or absent means none supplied.
+    pub expected_signers: Option<Vec<ExpectedSignerV2>>,
+    /// Permit public keys embedded in the signature envelope as a verification source.
+    pub allow_embedded_signers: bool,
+    /// Restrict verification to one signer fingerprint in each matched envelope.
+    pub expected_signer_id: Option<String>,
+    /// Verification-time override for expiry checks.
+    pub now: Option<Timestamp>,
+    /// Throw when an input matches neither its manifest path nor any manifest content hash.
+    pub require_all_present: bool,
+    /// Global MIME hint used only when an input has no explicit MIME override.
+    pub mime_type: Option<String>,
+    /// Force generic universal-trailer canonicalization instead of format detection.
+    pub force_fallback: bool,
+    /// Exact required signature algorithm set for each selected signer record.
+    ///
+    /// None disables this policy. An explicit list must match the complete set,
+    /// including its length, mirroring the TypeScript client semantics.
+    pub required_algorithms: Option<Vec<String>>,
+}
+
+impl MjksMapStreamingVerifyOptionsV2 {
+    pub(super) fn core_options(&self) -> CoreBatchStreamingVerifyOptionsV2 {
+        CoreBatchStreamingVerifyOptionsV2 {
+            expected_signers: self.expected_signers.clone(),
+            allow_embedded_signers: self.allow_embedded_signers,
+            expected_signer_id: self.expected_signer_id.clone(),
+            now: self.now,
+            require_all_present: self.require_all_present,
+        }
+    }
 }
 
 /// Chunking, size, cancellation, and per-file progress controls for native batch operations.
@@ -249,6 +288,19 @@ fn prepare_streaming_batch(
     inputs: &[StreamingBatchPathInput],
     options: &BatchStreamingFileOptions<'_>,
 ) -> Result<PreparedStreamingBatch> {
+    prepare_streaming_batch_with(inputs, options, |source, cancellation| {
+        build_rewrite_plan(source, cancellation)
+    })
+}
+
+fn prepare_streaming_batch_with<F>(
+    inputs: &[StreamingBatchPathInput],
+    options: &BatchStreamingFileOptions<'_>,
+    mut build_plan: F,
+) -> Result<PreparedStreamingBatch>
+where
+    F: FnMut(&OpenedStreamFile, Option<&AtomicBool>) -> Result<RewritePlan>,
+{
     options.validate()?;
     options.check_cancelled()?;
     if inputs.is_empty() {
@@ -269,7 +321,7 @@ fn prepare_streaming_batch(
         let normalized = normalize_and_validate_batch_path(&input.manifest_path)?;
         if !seen.insert(normalized.clone()) {
             return Err(SignatureClientError::Invalid(format!(
-                "Duplicate path in streaming batch after normalization: \"{normalized}\""
+                "Duplicate path in streaming batch after normalization: {normalized}"
             )));
         }
         validate_batch_mime_type(input.mime_type.as_deref())?;
@@ -290,7 +342,7 @@ fn prepare_streaming_batch(
                 ));
             }
         }
-        let plan = build_rewrite_plan(&source, options.cancellation)?;
+        let plan = build_plan(&source, options.cancellation)?;
         let canonical_len = plan.canonical_len()?;
         metadata.push((
             input.manifest_path.clone(),
