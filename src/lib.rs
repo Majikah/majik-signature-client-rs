@@ -100,9 +100,9 @@ pub use stamps::{MajikSignatureStamp, StampAssetKind, StampJson, StampMeta};
 pub use streaming::{
     write_atomic_bytes, write_atomic_with, BatchStreamingFileOptions,
     MjksMapStreamingVerifyOptionsV2, OpenedStreamFile, StreamingBatchPathInput,
-    StreamingBatchProgress, StreamingDetachedSignResult,
-    StreamingDetachedSignResultV2, StreamingEmbeddedSignResult, StreamingEmbeddedSignResultV2,
-    StreamingFileOptions, StreamingOutput,
+    StreamingBatchProgress, StreamingDetachedSignResult, StreamingDetachedSignResultV2,
+    StreamingEmbeddedSignResult, StreamingEmbeddedSignResultV2, StreamingFileOptions,
+    StreamingOutput,
 };
 /// V2 signer references and signing results.
 pub use v2::{

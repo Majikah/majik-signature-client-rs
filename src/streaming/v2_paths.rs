@@ -58,9 +58,8 @@ fn enforce_required_algorithms(
             actual.sort_unstable();
             if actual != required {
                 signer_result.verification.valid = false;
-                signer_result.verification.reason = Some(
-                    "Signature algorithm set does not satisfy the required policy".into(),
-                );
+                signer_result.verification.reason =
+                    Some("Signature algorithm set does not satisfy the required policy".into());
                 policy_failed = true;
             }
         }
@@ -619,7 +618,11 @@ mod tests {
     fn native_path_v2_batch_verification_honors_mime_and_fallback_options() {
         let fallback_file = temp_path("forced-fallback").with_extension("pdf");
         let mime_file = temp_path("mime-hint");
-        std::fs::write(&fallback_file, b"opaque bytes carried through generic fallback").unwrap();
+        std::fs::write(
+            &fallback_file,
+            b"opaque bytes carried through generic fallback",
+        )
+        .unwrap();
         std::fs::write(&mime_file, b"ordinary binary content").unwrap();
 
         let mut client = test_client();
@@ -697,7 +700,9 @@ mod tests {
                 &mut mime_stream,
             )
             .expect_err("global MIME hint should select the PDF handler");
-        assert!(mime_error.to_string().contains("The input is not a PDF file"));
+        assert!(mime_error
+            .to_string()
+            .contains("The input is not a PDF file"));
 
         let explicit_mime_inputs = vec![StreamingBatchPathInput {
             mime_type: Some("application/octet-stream".into()),
@@ -763,10 +768,7 @@ mod tests {
 
         let options = MjksMapStreamingVerifyOptionsV2 {
             allow_embedded_signers: true,
-            required_algorithms: Some(vec![
-                "classic:ed25519".into(),
-                "pq:ml-dsa-87".into(),
-            ]),
+            required_algorithms: Some(vec!["classic:ed25519".into(), "pq:ml-dsa-87".into()]),
             ..Default::default()
         };
         let mut verify_stream = BatchStreamingFileOptions::default();
