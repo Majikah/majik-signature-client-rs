@@ -179,7 +179,8 @@ impl SignatureClient {
         let callback_panicked = Cell::new(false);
         let result = {
             let mut core_inputs = Vec::with_capacity(inputs.len());
-            for ((path, total_bytes, mime_type), reader) in metadata.iter().zip(readers.iter_mut()) {
+            for ((path, total_bytes, mime_type), reader) in metadata.iter().zip(readers.iter_mut())
+            {
                 core_inputs.push(StreamingBatchFileInputV2 {
                     path: path.clone(),
                     reader,
@@ -266,7 +267,8 @@ impl SignatureClient {
         let callback_panicked = Cell::new(false);
         let result = {
             let mut core_inputs = Vec::with_capacity(inputs.len());
-            for ((path, total_bytes, _mime_type), reader) in metadata.iter().zip(readers.iter_mut()) {
+            for ((path, total_bytes, _mime_type), reader) in metadata.iter().zip(readers.iter_mut())
+            {
                 core_inputs.push(StreamingBatchVerifyInputV2 {
                     path: path.clone(),
                     reader,
@@ -310,6 +312,7 @@ impl SignatureClient {
                     .into(),
             ));
         }
+        let results = result?;
         ensure_streaming_batch_sources_unchanged(sources)?;
 
         for entry in &results {
