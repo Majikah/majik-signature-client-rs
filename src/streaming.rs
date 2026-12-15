@@ -283,7 +283,7 @@ where
         let normalized = normalize_and_validate_batch_path(&input.manifest_path)?;
         if !seen.insert(normalized.clone()) {
             return Err(SignatureClientError::Invalid(format!(
-                "Duplicate path in streaming batch after normalization: \\"{normalized}\\""
+                "Duplicate path in streaming batch after normalization: {normalized}"
             )));
         }
         validate_batch_mime_type(input.mime_type.as_deref())?;
