@@ -3,18 +3,16 @@
 //! These adapters reuse the format-aware path readers in this crate and the
 //! V2 hashing, envelope, signer-trust, and map semantics in majik-signature.
 
-use super::*;
 use super::versioned::{
-    build_rewrite_plan_v2, ensure_embedded_v2_handler,
-    parse_plan_envelope_v2, resolve_v2_envelope_input, validate_v2_existing_envelope,
-    verify_v2_envelope_stream,
+    build_rewrite_plan_v2, ensure_embedded_v2_handler, parse_plan_envelope_v2,
+    resolve_v2_envelope_input, validate_v2_existing_envelope, verify_v2_envelope_stream,
 };
+use super::*;
 use majik_signature::protocol::v2::envelope::MajikSignatureEnvelopeV2;
 use majik_signature::protocol::v2::mjksmap::MajikSignatureMapV2;
 use majik_signature::{
-    BatchSignOptionsV2, BatchSignResultV2, BatchStreamingOptionsV2,
-    BatchStreamingProgressV2, BatchStreamingVerifyOptionsV2, EnvelopeInputV2,
-    SignFileV2Options, StreamingBatchFileInputV2,
+    BatchSignOptionsV2, BatchSignResultV2, BatchStreamingOptionsV2, BatchStreamingProgressV2,
+    BatchStreamingVerifyOptionsV2, EnvelopeInputV2, SignFileV2Options, StreamingBatchFileInputV2,
     StreamingBatchVerifyInputV2, VerifyFileV2Options,
 };
 
@@ -100,8 +98,7 @@ impl SignatureClient {
         verify_prior_v2_file(&prior_source, &prior_plan, &prior_envelope, stream)?;
 
         let mut next_options = options.clone();
-        next_options.existing_envelope =
-            Some(EnvelopeInputV2::Envelope(Box::new(prior_envelope)));
+        next_options.existing_envelope = Some(EnvelopeInputV2::Envelope(Box::new(prior_envelope)));
         self.sign_file_embedded_stream_v2(
             input_path,
             output_path,
@@ -137,8 +134,7 @@ impl SignatureClient {
             )
         })?;
         let prior_envelope = resolve_v2_envelope_input(prior_input)?;
-        let prior_source =
-            OpenedStreamFile::open(&prior_file_path, options.mime_type.as_deref())?;
+        let prior_source = OpenedStreamFile::open(&prior_file_path, options.mime_type.as_deref())?;
         validate_stream_input_size(&prior_source, stream)?;
         let prior_plan =
             build_rewrite_plan_v2(&prior_source, stream.cancellation, options.force_fallback)?;
@@ -167,9 +163,10 @@ impl SignatureClient {
         streaming: &mut BatchStreamingFileOptions<'_>,
     ) -> Result<BatchSignResultV2> {
         let force_fallback = options.is_some_and(|value| value.force_fallback);
-        let mut prepared = prepare_streaming_batch_with(inputs, streaming, |source, cancellation| {
-            build_rewrite_plan_v2(source, cancellation, force_fallback)
-        })?;
+        let mut prepared =
+            prepare_streaming_batch_with(inputs, streaming, |source, cancellation| {
+                build_rewrite_plan_v2(source, cancellation, force_fallback)
+            })?;
         let PreparedStreamingBatch {
             sources,
             metadata,
@@ -250,17 +247,17 @@ impl SignatureClient {
         let has_trusted_keys = options
             .and_then(|value| value.expected_signers.as_ref())
             .is_some_and(|signers| !signers.is_empty());
-        let allow_embedded_signers =
-            options.is_some_and(|value| value.allow_embedded_signers);
+        let allow_embedded_signers = options.is_some_and(|value| value.allow_embedded_signers);
         if !has_trusted_keys && !allow_embedded_signers {
             return Err(SignatureClientError::Invalid(
                 "V2 streaming MJKSMAP verification requires trusted expectedSigners unless allowEmbeddedSigners is explicitly enabled.".into(),
             ));
         }
 
-        let mut prepared = prepare_streaming_batch_with(inputs, streaming, |source, cancellation| {
-            build_rewrite_plan_v2(source, cancellation, false)
-        })?;
+        let mut prepared =
+            prepare_streaming_batch_with(inputs, streaming, |source, cancellation| {
+                build_rewrite_plan_v2(source, cancellation, false)
+            })?;
         let PreparedStreamingBatch {
             sources,
             metadata,
@@ -404,10 +401,7 @@ impl SignatureClient {
         for failure in failures {
             self.emit_error(
                 "signBatchDetachedPathsStreamV2",
-                &SignatureClientError::Invalid(format!(
-                    "{}: {}",
-                    failure.path, failure.error
-                )),
+                &SignatureClientError::Invalid(format!("{}: {}", failure.path, failure.error)),
             );
         }
     }
@@ -463,7 +457,12 @@ mod tests {
         let mut first_stream = StreamingFileOptions::default();
         client
             .sign_file_embedded_stream(
-                &prior, &prior_signed, &options, &context, &mut first_stream, false,
+                &prior,
+                &prior_signed,
+                &options,
+                &context,
+                &mut first_stream,
+                false,
             )
             .expect("initial embedded V2 signing");
 
@@ -508,7 +507,12 @@ mod tests {
         let mut first_stream = StreamingFileOptions::default();
         client
             .sign_file_detached_stream(
-                &prior, &prior_sidecar, &first_options, &context, &mut first_stream, false,
+                &prior,
+                &prior_sidecar,
+                &first_options,
+                &context,
+                &mut first_stream,
+                false,
             )
             .expect("initial detached V2 signing");
 
@@ -531,13 +535,7 @@ mod tests {
 
         let mut verify_stream = StreamingFileOptions::default();
         let verification = client
-            .verify_file_detached_stream(
-                &next,
-                &next_sidecar,
-                None,
-                &context,
-                &mut verify_stream,
-            )
+            .verify_file_detached_stream(&next, &next_sidecar, None, &context, &mut verify_stream)
             .expect("verify detached V2 revision");
         assert!(verification.valid, "{:?}", verification.reason);
         assert!(verification.revision_aware);
