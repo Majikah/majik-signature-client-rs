@@ -396,7 +396,11 @@ fn sign_v2_plan(
             envelope.assert_can_sign(&expected)?;
 
             let policy_hash = match envelope.policy() {
-                Some(policy) if policy.version == 1 && envelope.signatures().is_empty() => {
+                // The issuer must repeat the policy commitment on every signature
+                // it creates, including a later revision by the same issuer.
+                Some(policy)
+                    if policy.version == 1 && policy.issuer_signer_id == expected.signer_id =>
+                {
                     Some(MajikSignatureEnvelopeV2::hash_policy(
                         policy,
                         &algorithms,
