@@ -250,6 +250,19 @@ fn prepare_streaming_batch(
     inputs: &[StreamingBatchPathInput],
     options: &BatchStreamingFileOptions<'_>,
 ) -> Result<PreparedStreamingBatch> {
+    prepare_streaming_batch_with(inputs, options, |source, cancellation| {
+        build_rewrite_plan(source, cancellation)
+    })
+}
+
+fn prepare_streaming_batch_with<F>(
+    inputs: &[StreamingBatchPathInput],
+    options: &BatchStreamingFileOptions<'_>,
+    mut build_plan: F,
+) -> Result<PreparedStreamingBatch>
+where
+    F: FnMut(&OpenedStreamFile, Option<&AtomicBool>) -> Result<RewritePlan>,
+{
     options.validate()?;
     options.check_cancelled()?;
     if inputs.is_empty() {
@@ -270,7 +283,7 @@ fn prepare_streaming_batch(
         let normalized = normalize_and_validate_batch_path(&input.manifest_path)?;
         if !seen.insert(normalized.clone()) {
             return Err(SignatureClientError::Invalid(format!(
-                "Duplicate path in streaming batch after normalization: \"{normalized}\""
+                "Duplicate path in streaming batch after normalization: \\"{normalized}\\""
             )));
         }
         validate_batch_mime_type(input.mime_type.as_deref())?;
@@ -291,7 +304,7 @@ fn prepare_streaming_batch(
                 ));
             }
         }
-        let plan = build_rewrite_plan(&source, options.cancellation)?;
+        let plan = build_plan(&source, options.cancellation)?;
         let canonical_len = plan.canonical_len()?;
         metadata.push((
             input.manifest_path.clone(),
