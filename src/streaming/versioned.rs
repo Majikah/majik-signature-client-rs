@@ -119,7 +119,7 @@ pub(super) fn build_rewrite_plan_v2(
     }
 }
 
-fn ensure_embedded_v2_handler(plan: &RewritePlan) -> Result<()> {
+pub(super) fn ensure_embedded_v2_handler(plan: &RewritePlan) -> Result<()> {
     if matches!(
         plan.handler,
         "PDF"
