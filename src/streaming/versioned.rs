@@ -174,14 +174,18 @@ fn parse_v2_embedded_payload(payload: &str) -> Result<MajikSignatureEnvelopeV2> 
     }
 }
 
-pub(super) fn parse_plan_envelope_v2(plan: &RewritePlan) -> Result<Option<MajikSignatureEnvelopeV2>> {
+pub(super) fn parse_plan_envelope_v2(
+    plan: &RewritePlan,
+) -> Result<Option<MajikSignatureEnvelopeV2>> {
     plan.envelope_payload
         .as_deref()
         .map(parse_v2_embedded_payload)
         .transpose()
 }
 
-pub(super) fn resolve_v2_envelope_input(input: &EnvelopeInputV2) -> Result<MajikSignatureEnvelopeV2> {
+pub(super) fn resolve_v2_envelope_input(
+    input: &EnvelopeInputV2,
+) -> Result<MajikSignatureEnvelopeV2> {
     match input {
         EnvelopeInputV2::Json(value) => Ok(MajikSignatureEnvelopeV2::from_json((**value).clone())?),
         EnvelopeInputV2::Envelope(value) => Ok((**value).clone()),
