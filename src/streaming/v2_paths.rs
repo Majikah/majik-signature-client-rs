@@ -225,6 +225,7 @@ impl SignatureClient {
                     .into(),
             ));
         }
+        let result = result?;
         ensure_streaming_batch_sources_unchanged(sources)?;
         self.record_v2_native_batch_history(&result, context)?;
         self.emit_v2_native_batch_failures(&result);
