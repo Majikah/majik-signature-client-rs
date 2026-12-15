@@ -87,7 +87,7 @@ pub use hooks::SigHooks;
 /// Shared database connection type exported by the log repositories.
 pub use logs::repo::SharedConnection;
 /// Supported MJKSMAP input forms.
-pub use mjks::MjksMapInput;
+pub use mjks::{MjksMapInput, MjksMapVerifyResultV2};
 /// User application preferences.
 pub use prefs::UserAppPreferences;
 /// Shared client state and the activity-log capacity limit.
