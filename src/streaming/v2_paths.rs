@@ -12,8 +12,8 @@ use majik_signature::protocol::v2::envelope::MajikSignatureEnvelopeV2;
 use majik_signature::protocol::v2::mjksmap::MajikSignatureMapV2;
 use majik_signature::{
     BatchSignOptionsV2, BatchSignResultV2, BatchStreamingOptionsV2, BatchStreamingProgressV2,
-    BatchStreamingVerifyOptionsV2, EnvelopeInputV2, SignFileV2Options, StreamingBatchFileInputV2,
-    StreamingBatchVerifyInputV2, VerifyFileV2Options,
+    EnvelopeInputV2, FileVerifyResultV2, FileVerifyStatusV2, SignFileV2Options,
+    StreamingBatchFileInputV2, StreamingBatchVerifyInputV2, VerifyFileV2Options,
 };
 
 fn validate_v2_prior_envelope(envelope: &MajikSignatureEnvelopeV2) -> Result<()> {
@@ -32,6 +32,57 @@ fn validate_v2_prior_envelope(envelope: &MajikSignatureEnvelopeV2) -> Result<()>
         ));
     }
     validate_v2_existing_envelope(envelope)
+}
+
+fn enforce_required_algorithms(
+    results: &mut [FileVerifyResultV2],
+    required_algorithms: Option<&[String]>,
+) {
+    let Some(required_algorithms) = required_algorithms else {
+        return;
+    };
+    let mut required = required_algorithms.to_vec();
+    required.sort_unstable();
+
+    for file_result in results {
+        let Some(file_verification) = file_result.verification.as_mut() else {
+            continue;
+        };
+        let mut policy_failed = false;
+        for signer_result in &mut file_verification.results {
+            let Some(actual_algorithms) = signer_result.verification.algorithms.as_ref() else {
+                // Synthetic "no matching signer" outcomes have no algorithm set to compare.
+                continue;
+            };
+            let mut actual = actual_algorithms.clone();
+            actual.sort_unstable();
+            if actual != required {
+                signer_result.verification.valid = false;
+                signer_result.verification.reason = Some(
+                    "Signature algorithm set does not satisfy the required policy".into(),
+                );
+                policy_failed = true;
+            }
+        }
+
+        if policy_failed {
+            file_verification.valid = false;
+            let reason = file_verification
+                .results
+                .iter()
+                .find_map(|entry| {
+                    (!entry.verification.valid)
+                        .then(|| entry.verification.reason.clone())
+                        .flatten()
+                })
+                .or_else(|| {
+                    Some("Signature algorithm set does not satisfy the required policy".into())
+                });
+            file_verification.reason = reason.clone();
+            file_result.status = FileVerifyStatusV2::Invalid;
+            file_result.reason = reason;
+        }
+    }
 }
 
 fn verify_prior_v2_file(
@@ -241,23 +292,38 @@ impl SignatureClient {
         &mut self,
         map: &MajikSignatureMapV2,
         inputs: &[StreamingBatchPathInput],
-        options: Option<&BatchStreamingVerifyOptionsV2>,
+        options: Option<&MjksMapStreamingVerifyOptionsV2>,
         context: &OpContext,
         streaming: &mut BatchStreamingFileOptions<'_>,
     ) -> Result<crate::mjks::MjksMapVerifyResultV2> {
+        let defaults = MjksMapStreamingVerifyOptionsV2::default();
+        let options = options.unwrap_or(&defaults);
         let has_trusted_keys = options
-            .and_then(|value| value.expected_signers.as_ref())
+            .expected_signers
+            .as_ref()
             .is_some_and(|signers| !signers.is_empty());
-        let allow_embedded_signers = options.is_some_and(|value| value.allow_embedded_signers);
+        let allow_embedded_signers = options.allow_embedded_signers;
+        validate_batch_mime_type(options.mime_type.as_deref())?;
         if !has_trusted_keys && !allow_embedded_signers {
             return Err(SignatureClientError::Invalid(
                 "V2 streaming MJKSMAP verification requires trusted expectedSigners unless allowEmbeddedSigners is explicitly enabled.".into(),
             ));
         }
 
+        // A global MIME hint is a fallback only; a per-input override always wins.
+        let effective_inputs: Vec<_> = inputs
+            .iter()
+            .cloned()
+            .map(|mut input| {
+                if input.mime_type.is_none() {
+                    input.mime_type = options.mime_type.clone();
+                }
+                input
+            })
+            .collect();
         let mut prepared =
-            prepare_streaming_batch_with(inputs, streaming, |source, cancellation| {
-                build_rewrite_plan_v2(source, cancellation, false)
+            prepare_streaming_batch_with(&effective_inputs, streaming, |source, cancellation| {
+                build_rewrite_plan_v2(source, cancellation, options.force_fallback)
             })?;
         let PreparedStreamingBatch {
             sources,
@@ -299,10 +365,11 @@ impl SignatureClient {
                 on_progress: Some(&mut guarded_progress),
             };
 
+            let core_options = options.core_options();
             self.verify_files_from_v2_mjksmap_stream(
                 map,
                 &mut core_inputs,
-                options,
+                Some(&core_options),
                 &mut core_streaming,
             )
         };
@@ -313,7 +380,8 @@ impl SignatureClient {
                     .into(),
             ));
         }
-        let results = result?;
+        let mut results = result?;
+        enforce_required_algorithms(&mut results, options.required_algorithms.as_deref());
         ensure_streaming_batch_sources_unchanged(sources)?;
 
         for entry in &results {
@@ -548,6 +616,111 @@ mod tests {
     }
 
     #[test]
+    fn native_path_v2_batch_verification_honors_mime_and_fallback_options() {
+        let fallback_file = temp_path("forced-fallback").with_extension("pdf");
+        let mime_file = temp_path("mime-hint");
+        std::fs::write(&fallback_file, b"opaque bytes carried through generic fallback").unwrap();
+        std::fs::write(&mime_file, b"ordinary binary content").unwrap();
+
+        let mut client = test_client();
+        let context = OpContext::default();
+
+        let fallback_inputs = vec![StreamingBatchPathInput {
+            manifest_path: "forced-fallback.pdf".into(),
+            source_path: fallback_file.clone(),
+            mime_type: None,
+        }];
+        let sign_options = BatchSignOptionsV2 {
+            force_fallback: true,
+            ..Default::default()
+        };
+        let mut sign_stream = BatchStreamingFileOptions::default();
+        let signed = client
+            .sign_batch_detached_paths_stream_v2(
+                &fallback_inputs,
+                Some(&sign_options),
+                &context,
+                &mut sign_stream,
+            )
+            .expect("sign with forced fallback");
+        let fallback_map = match signed {
+            BatchSignResultV2::Map { map, .. } => map,
+            BatchSignResultV2::Separate { .. } => panic!("expected MJKSMAP output"),
+        };
+        let verify_options = MjksMapStreamingVerifyOptionsV2 {
+            allow_embedded_signers: true,
+            force_fallback: true,
+            ..Default::default()
+        };
+        let mut verify_stream = BatchStreamingFileOptions::default();
+        let verified = client
+            .verify_v2_mjks_map_paths_stream(
+                &fallback_map,
+                &fallback_inputs,
+                Some(&verify_options),
+                &context,
+                &mut verify_stream,
+            )
+            .expect("verify with forced fallback");
+        assert_eq!(verified.summary.verified, 1);
+
+        let mime_inputs = vec![StreamingBatchPathInput {
+            manifest_path: "mime-hint.bin".into(),
+            source_path: mime_file.clone(),
+            mime_type: None,
+        }];
+        let mut sign_stream = BatchStreamingFileOptions::default();
+        let signed = client
+            .sign_batch_detached_paths_stream_v2(
+                &mime_inputs,
+                Some(&BatchSignOptionsV2::default()),
+                &context,
+                &mut sign_stream,
+            )
+            .expect("sign ordinary binary input");
+        let mime_map = match signed {
+            BatchSignResultV2::Map { map, .. } => map,
+            BatchSignResultV2::Separate { .. } => panic!("expected MJKSMAP output"),
+        };
+        let global_mime_options = MjksMapStreamingVerifyOptionsV2 {
+            allow_embedded_signers: true,
+            mime_type: Some("application/pdf".into()),
+            ..Default::default()
+        };
+        let mut mime_stream = BatchStreamingFileOptions::default();
+        let mime_error = client
+            .verify_v2_mjks_map_paths_stream(
+                &mime_map,
+                &mime_inputs,
+                Some(&global_mime_options),
+                &context,
+                &mut mime_stream,
+            )
+            .expect_err("global MIME hint should select the PDF handler");
+        assert!(mime_error.to_string().contains("The input is not a PDF file"));
+
+        let explicit_mime_inputs = vec![StreamingBatchPathInput {
+            mime_type: Some("application/octet-stream".into()),
+            ..mime_inputs[0].clone()
+        }];
+        let mut explicit_stream = BatchStreamingFileOptions::default();
+        let explicit_verified = client
+            .verify_v2_mjks_map_paths_stream(
+                &mime_map,
+                &explicit_mime_inputs,
+                Some(&global_mime_options),
+                &context,
+                &mut explicit_stream,
+            )
+            .expect("per-input MIME override should take precedence over the global hint");
+        assert_eq!(explicit_verified.summary.verified, 1);
+
+        for path in [fallback_file, mime_file] {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+
+    #[test]
     fn native_path_v2_batch_map_sign_and_verify_round_trip() {
         let first = temp_path("batch-first");
         let second = temp_path("batch-second");
@@ -588,8 +761,12 @@ mod tests {
             }
         };
 
-        let options = BatchStreamingVerifyOptionsV2 {
+        let options = MjksMapStreamingVerifyOptionsV2 {
             allow_embedded_signers: true,
+            required_algorithms: Some(vec![
+                "classic:ed25519".into(),
+                "pq:ml-dsa-87".into(),
+            ]),
             ..Default::default()
         };
         let mut verify_stream = BatchStreamingFileOptions::default();
@@ -612,6 +789,28 @@ mod tests {
         assert_eq!(verified.summary.verified, 2);
         assert!(verified.missing_from_batch.is_empty());
         assert!(!verified.trusted_keys);
+
+        let mismatched_policy = MjksMapStreamingVerifyOptionsV2 {
+            allow_embedded_signers: true,
+            required_algorithms: Some(vec!["pq:ml-dsa-87".into()]),
+            ..Default::default()
+        };
+        let mut mismatch_stream = BatchStreamingFileOptions::default();
+        let rejected = client
+            .verify_v2_mjks_map_paths_stream(
+                &map,
+                &inputs,
+                Some(&mismatched_policy),
+                &context,
+                &mut mismatch_stream,
+            )
+            .expect("algorithm-policy mismatch should be returned as verification results");
+        assert_eq!(rejected.summary.invalid, 2);
+        assert!(rejected.results.iter().all(|entry| {
+            entry.status == FileVerifyStatusV2::Invalid
+                && entry.reason.as_deref()
+                    == Some("Signature algorithm set does not satisfy the required policy")
+        }));
 
         for path in [first, second] {
             let _ = std::fs::remove_file(path);

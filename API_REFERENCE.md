@@ -212,7 +212,7 @@ Explicit V1 compatibility operations:
 - `sign_batch_detached_paths_stream_v1`
 - `verify_mjks_map_paths_stream`
 
-The V2 batch APIs return BatchSignResultV2 for signing and MjksMapVerifyResultV2 for map verification. The verification result preserves the TypeScript client fields: per-file results, aggregate summary, missing manifest entries, and whether independent trusted keys were supplied. Embedded-only verification must be explicitly enabled with allow_embedded_signers; otherwise provide algorithm-indexed trusted signer descriptors.
+The V2 batch APIs return BatchSignResultV2 for signing and MjksMapVerifyResultV2 for map verification. The verification result preserves the TypeScript client fields: per-file results, aggregate summary, missing manifest entries, and whether independent trusted keys were supplied. Embedded-only verification must be explicitly enabled with allow_embedded_signers; otherwise provide algorithm-indexed trusted signer descriptors. The native-path V2 verifier accepts MjksMapStreamingVerifyOptionsV2, including mime_type (used only when an input has no explicit MIME override), force_fallback, and required_algorithms. The latter is an exact algorithm-set policy applied to every selected signer record; None disables it.
 
 Shared streaming helpers:
 - `write_atomic_with` / `write_atomic_bytes`
