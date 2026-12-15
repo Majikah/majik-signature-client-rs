@@ -168,7 +168,7 @@ impl MjksMapStreamingVerifyOptionsV2 {
             expected_signers: self.expected_signers.clone(),
             allow_embedded_signers: self.allow_embedded_signers,
             expected_signer_id: self.expected_signer_id.clone(),
-            now: self.now.clone(),
+            now: self.now,
             require_all_present: self.require_all_present,
         }
     }
