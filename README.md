@@ -18,17 +18,17 @@ The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` a
 
 ## Install
 
-> **Release status:** This README documents the unreleased `2.3.0` source line. Crate `2.2.0` is published; `2.3.0` makes native-path single-file streaming V2-default while preserving legacy V1 operations under explicit `*_v1` names.
+> **Release status:** This README documents the unreleased `2.3.1` source line. Crate `2.2.0` is published; `2.3.0` makes native-path single-file streaming V2-default while preserving legacy V1 operations under explicit `*_v1` names.
 
 ```sh
-cargo add majik-signature-client --version 2.3.0
+cargo add majik-signature-client --version 2.3.1
 ```
 
 Or declare it in `Cargo.toml`:
 
 ```toml
 [dependencies]
-majik-signature-client = "2.3.0"
+majik-signature-client = "2.3.1"
 ```
 
 The minimum supported Rust version is **1.92**.
