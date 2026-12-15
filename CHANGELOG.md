@@ -7,7 +7,7 @@
 - Preserve bounded-memory processing, cancellation, per-file progress, size limits, source-change detection, and V2-aware signing/verification history for native-path batches.
 
 
-## 2.3.0 (unreleased)
+## 2.3.0
 
 - Make unsuffixed native-path single-file embedded/detached signing and verification V2-default, matching the V2-default client API. Preserve V1 compatibility through explicit `*_v1` methods.
 - Add V2-native embedded and detached single-file streaming operations over the existing format-aware native-path readers and atomic writers.
