@@ -12,8 +12,8 @@
 
 mod media;
 mod office;
-mod versioned;
 mod v2_paths;
+mod versioned;
 
 pub use versioned::{StreamingDetachedSignResultV2, StreamingEmbeddedSignResultV2};
 
