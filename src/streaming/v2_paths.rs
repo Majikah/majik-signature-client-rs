@@ -41,13 +41,14 @@ fn verify_prior_v2_file(
     stream: &mut StreamingFileOptions<'_>,
 ) -> Result<()> {
     validate_v2_prior_envelope(envelope)?;
-    let verification = verify_v2_envelope_stream(
-        envelope,
-        source,
-        plan,
-        &VerifyFileV2Options::default(),
-        stream,
-    )?;
+    // This is a continuity check for a caller-supplied prior file, not an
+    // independent identity assertion. The embedded keys are used only to
+    // verify that the existing records match the file and envelope.
+    let options = VerifyFileV2Options {
+        allow_embedded_signers: true,
+        ..Default::default()
+    };
+    let verification = verify_v2_envelope_stream(envelope, source, plan, &options, stream)?;
     if !verification.valid {
         return Err(SignatureClientError::Invalid(format!(
             "The prior V2 file is invalid: {}",
