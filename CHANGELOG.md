@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.3.1 (unreleased)
+## 2.3.1
 
 - Add V2-native prior-file-path embedded and detached streaming revisions. Prior files are verified from bounded readers before their V2 envelope is continued.
 - Add format-aware native-path V2 MJKSMAP/batch streaming signing and verification using the existing canonical file readers.
