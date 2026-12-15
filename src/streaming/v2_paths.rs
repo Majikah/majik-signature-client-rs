@@ -65,6 +65,7 @@ impl SignatureClient {
     ///
     /// The prior file is verified through a bounded-memory canonical reader.
     /// Its V2 envelope is then continued with the new document bytes.
+    #[allow(clippy::too_many_arguments)]
     pub fn sign_file_embedded_stream_with_prior_v2(
         &mut self,
         input_path: impl AsRef<Path>,
@@ -114,6 +115,7 @@ impl SignatureClient {
     ///
     /// The existingEnvelope option supplies the prior detached V2 MJKSIG sidecar;
     /// priorFilePath supplies the corresponding source document to verify.
+    #[allow(clippy::too_many_arguments)]
     pub fn sign_file_detached_stream_with_prior_v2(
         &mut self,
         input_path: impl AsRef<Path>,
@@ -174,50 +176,47 @@ impl SignatureClient {
             readers,
         } = &mut prepared;
 
-        let mut core_inputs = Vec::with_capacity(inputs.len());
-        for ((path, total_bytes, mime_type), reader) in metadata.iter().zip(readers.iter_mut()) {
-            core_inputs.push(StreamingBatchFileInputV2 {
-                path: path.clone(),
-                reader,
-                total_bytes: Some(*total_bytes),
-                mime_type: mime_type.clone(),
-            });
-        }
-
-        let chunk_size = streaming.chunk_size;
-        let max_bytes_per_file = streaming.max_bytes_per_file;
-        let cancellation = streaming.cancellation;
-        let mut progress_callback = streaming.on_progress.as_deref_mut();
         let callback_panicked = Cell::new(false);
-        let mut guarded_progress = |progress: BatchStreamingProgressV2| {
-            if let Some(callback) = progress_callback.as_deref_mut() {
-                let event = StreamingBatchProgress {
-                    file_index: progress.index,
-                    total_files: progress.total_files,
-                    path: progress.path,
-                    bytes_processed: progress.bytes_processed,
-                    total_bytes: progress.total_bytes,
-                };
-                if catch_unwind(AssertUnwindSafe(|| callback(event))).is_err() {
-                    callback_panicked.set(true);
-                }
+        let result = {
+            let mut core_inputs = Vec::with_capacity(inputs.len());
+            for ((path, total_bytes, mime_type), reader) in metadata.iter().zip(readers.iter_mut()) {
+                core_inputs.push(StreamingBatchFileInputV2 {
+                    path: path.clone(),
+                    reader,
+                    total_bytes: Some(*total_bytes),
+                    mime_type: mime_type.clone(),
+                });
             }
-        };
-        let mut core_streaming = BatchStreamingOptionsV2 {
-            chunk_size,
-            max_bytes_per_file,
-            cancellation,
-            on_progress: Some(&mut guarded_progress),
-        };
 
-        let result = self.sign_batch_detached_v2_stream(
-            &mut core_inputs,
-            options,
-            &mut core_streaming,
-            context,
-        );
-        drop(core_streaming);
-        drop(core_inputs);
+            let mut progress_callback = streaming.on_progress.as_deref_mut();
+            let mut guarded_progress = |progress: BatchStreamingProgressV2| {
+                if let Some(callback) = progress_callback.as_deref_mut() {
+                    let event = StreamingBatchProgress {
+                        file_index: progress.index,
+                        total_files: progress.total_files,
+                        path: progress.path,
+                        bytes_processed: progress.bytes_processed,
+                        total_bytes: progress.total_bytes,
+                    };
+                    if catch_unwind(AssertUnwindSafe(|| callback(event))).is_err() {
+                        callback_panicked.set(true);
+                    }
+                }
+            };
+            let mut core_streaming = BatchStreamingOptionsV2 {
+                chunk_size: streaming.chunk_size,
+                max_bytes_per_file: streaming.max_bytes_per_file,
+                cancellation: streaming.cancellation,
+                on_progress: Some(&mut guarded_progress),
+            };
+
+            self.sign_batch_detached_v2_stream(
+                &mut core_inputs,
+                options,
+                &mut core_streaming,
+                context,
+            )
+        };
 
         if callback_panicked.get() {
             return Err(SignatureClientError::Invalid(
@@ -225,7 +224,6 @@ impl SignatureClient {
                     .into(),
             ));
         }
-        let result = result?;
         ensure_streaming_batch_sources_unchanged(sources)?;
         self.record_v2_native_batch_history(&result, context)?;
         self.emit_v2_native_batch_failures(&result);
@@ -265,49 +263,46 @@ impl SignatureClient {
             readers,
         } = &mut prepared;
 
-        let mut core_inputs = Vec::with_capacity(inputs.len());
-        for ((path, total_bytes, _mime_type), reader) in metadata.iter().zip(readers.iter_mut()) {
-            core_inputs.push(StreamingBatchVerifyInputV2 {
-                path: path.clone(),
-                reader,
-                total_bytes: Some(*total_bytes),
-            });
-        }
-
-        let chunk_size = streaming.chunk_size;
-        let max_bytes_per_file = streaming.max_bytes_per_file;
-        let cancellation = streaming.cancellation;
-        let mut progress_callback = streaming.on_progress.as_deref_mut();
         let callback_panicked = Cell::new(false);
-        let mut guarded_progress = |progress: BatchStreamingProgressV2| {
-            if let Some(callback) = progress_callback.as_deref_mut() {
-                let event = StreamingBatchProgress {
-                    file_index: progress.index,
-                    total_files: progress.total_files,
-                    path: progress.path,
-                    bytes_processed: progress.bytes_processed,
-                    total_bytes: progress.total_bytes,
-                };
-                if catch_unwind(AssertUnwindSafe(|| callback(event))).is_err() {
-                    callback_panicked.set(true);
-                }
+        let result = {
+            let mut core_inputs = Vec::with_capacity(inputs.len());
+            for ((path, total_bytes, _mime_type), reader) in metadata.iter().zip(readers.iter_mut()) {
+                core_inputs.push(StreamingBatchVerifyInputV2 {
+                    path: path.clone(),
+                    reader,
+                    total_bytes: Some(*total_bytes),
+                });
             }
-        };
-        let mut core_streaming = BatchStreamingOptionsV2 {
-            chunk_size,
-            max_bytes_per_file,
-            cancellation,
-            on_progress: Some(&mut guarded_progress),
-        };
 
-        let result = self.verify_files_from_v2_mjksmap_stream(
-            map,
-            &mut core_inputs,
-            options,
-            &mut core_streaming,
-        );
-        drop(core_streaming);
-        drop(core_inputs);
+            let mut progress_callback = streaming.on_progress.as_deref_mut();
+            let mut guarded_progress = |progress: BatchStreamingProgressV2| {
+                if let Some(callback) = progress_callback.as_deref_mut() {
+                    let event = StreamingBatchProgress {
+                        file_index: progress.index,
+                        total_files: progress.total_files,
+                        path: progress.path,
+                        bytes_processed: progress.bytes_processed,
+                        total_bytes: progress.total_bytes,
+                    };
+                    if catch_unwind(AssertUnwindSafe(|| callback(event))).is_err() {
+                        callback_panicked.set(true);
+                    }
+                }
+            };
+            let mut core_streaming = BatchStreamingOptionsV2 {
+                chunk_size: streaming.chunk_size,
+                max_bytes_per_file: streaming.max_bytes_per_file,
+                cancellation: streaming.cancellation,
+                on_progress: Some(&mut guarded_progress),
+            };
+
+            self.verify_files_from_v2_mjksmap_stream(
+                map,
+                &mut core_inputs,
+                options,
+                &mut core_streaming,
+            )
+        };
 
         if callback_panicked.get() {
             return Err(SignatureClientError::Invalid(
@@ -315,7 +310,6 @@ impl SignatureClient {
                     .into(),
             ));
         }
-        let results = result?;
         ensure_streaming_batch_sources_unchanged(sources)?;
 
         for entry in &results {
@@ -517,10 +511,12 @@ mod tests {
             )
             .expect("initial detached V2 signing");
 
-        let mut revision_options = SignFileV2Options::default();
-        revision_options.existing_envelope = Some(EnvelopeInputV2::Mjksig(
-            std::fs::read(&prior_sidecar).expect("read prior sidecar"),
-        ));
+        let revision_options = SignFileV2Options {
+            existing_envelope: Some(EnvelopeInputV2::Mjksig(
+                std::fs::read(&prior_sidecar).expect("read prior sidecar"),
+            )),
+            ..Default::default()
+        };
         let mut revision_stream = StreamingFileOptions::default();
         client
             .sign_file_detached_stream_with_prior_v2(
