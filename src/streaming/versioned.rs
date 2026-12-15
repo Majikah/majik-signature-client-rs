@@ -487,7 +487,7 @@ fn sign_v2_plan(
     Ok((signature, envelope, signing_context.fingerprint))
 }
 
-fn emit_v2_sign_result(
+pub(super) fn emit_v2_sign_result(
     client: &mut SignatureClient,
     signature: &MajikSignatureRecordV2,
     envelope: &MajikSignatureEnvelopeV2,
