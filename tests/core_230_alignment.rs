@@ -1,12 +1,12 @@
 //! Integration coverage for the Rust client's Majik Signature core 2.3.0 alignment.
 
 use majik_key::{MajikKey, MajikKeyCreateOptions, MnemonicLanguage};
+use majik_signature::protocol::v1::signature::MajikSignature as V1Signature;
 use majik_signature::{
     CommitmentVerificationOutput, DigestVerificationOutput, ExpectedSignerInput,
     MajikSignature as SignatureCore, MajikSignatureRecordInput, SignatureDigestInput,
     SIGNATURE_PROFILE_HYBRID_STANDARD_ALGORITHMS,
 };
-use majik_signature::protocol::v1::signature::MajikSignature as V1Signature;
 use majik_signature_client::SignatureClient;
 
 fn test_key() -> MajikKey {
@@ -65,11 +65,15 @@ fn client_parses_v1_and_v2_json_base64_and_cbor_records() {
     let v1_value = serde_json::to_value(v1.to_json()).expect("convert V1 JSON");
     let v2_value = serde_json::to_value(v2.to_json()).expect("convert V2 JSON");
     assert!(matches!(
-        client.parse_versioned_signature(&v1_value).expect("parse V1 value"),
+        client
+            .parse_versioned_signature(&v1_value)
+            .expect("parse V1 value"),
         MajikSignatureRecordInput::V1(_)
     ));
     assert!(matches!(
-        client.parse_versioned_signature(&v2_value).expect("parse V2 value"),
+        client
+            .parse_versioned_signature(&v2_value)
+            .expect("parse V2 value"),
         MajikSignatureRecordInput::V2(_)
     ));
 }
@@ -123,9 +127,7 @@ fn client_rejects_empty_unsupported_and_malformed_versioned_inputs() {
 
     // A CBOR map declaring V2 but omitting its required record fields must
     // fail through the V2 parser, never be retried as a legacy V1 record.
-    let incomplete_v2_cbor = [
-        0xa1, 0x67, b'v', b'e', b'r', b's', b'i', b'o', b'n', 0x02,
-    ];
+    let incomplete_v2_cbor = [0xa1, 0x67, b'v', b'e', b'r', b's', b'i', b'o', b'n', 0x02];
     assert!(client
         .parse_versioned_signature_cbor(&incomplete_v2_cbor)
         .is_err());
