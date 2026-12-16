@@ -2606,10 +2606,11 @@ mod tests {
     #[test]
     fn default_v2_profile_selects_only_ed25519_and_ml_dsa() {
         let algorithms = selected_algorithms(None);
-        assert_eq!(
-            algorithms,
-            vec!["classic:ed25519".to_string(), "pq:ml-dsa-87".to_string()]
-        );
+        let expected = SIGNATURE_PROFILE_HYBRID_STANDARD_ALGORITHMS
+            .iter()
+            .map(|algorithm| (*algorithm).to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(algorithms, expected);
 
         let key_ids = required_key_ids(&algorithms).expect("default algorithms are registered");
         assert_eq!(key_ids, vec![KeyId::Ed25519, KeyId::MlDsa87]);

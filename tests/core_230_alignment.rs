@@ -121,6 +121,15 @@ fn client_rejects_empty_unsupported_and_malformed_versioned_inputs() {
     assert!(client.parse_versioned_signature_str("not-base64").is_err());
     assert!(client.parse_versioned_signature_cbor(&[]).is_err());
 
+    // A CBOR map declaring V2 but omitting its required record fields must
+    // fail through the V2 parser, never be retried as a legacy V1 record.
+    let incomplete_v2_cbor = [
+        0xa1, 0x67, b'v', b'e', b'r', b's', b'i', b'o', b'n', 0x02,
+    ];
+    assert!(client
+        .parse_versioned_signature_cbor(&incomplete_v2_cbor)
+        .is_err());
+
     let unsupported = serde_json::json!({"version": 3});
     let missing_version = serde_json::json!({"signerId": "legacy-without-version"});
     assert!(client.parse_versioned_signature(&unsupported).is_err());
