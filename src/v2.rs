@@ -19,9 +19,9 @@ use majik_signature::{
     EnvelopeInput, EnvelopeInputV2, ExpectedSignerInput, ExpectedSignerV2, FileVerificationV2,
     MajikSignature as SignatureCore, MajikSignatureRecordInput, MajikSignatureRecordV2,
     MajikSignatureV2JSON, MajikSignerPublicKeys, SealInfoV2, SignAndEmbedResult,
-    SignDetachedResult, SignFileDetachedV2Result, SignFileV2Options, SignFileV2Result,
-    SignOptions, SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2, SignatureDigestInput,
-    SignerKeyEntry, VerificationOutput, VerificationResultV2, VerifyFileV2Options,
+    SignDetachedResult, SignFileDetachedV2Result, SignFileV2Options, SignFileV2Result, SignOptions,
+    SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2, SignatureDigestInput, SignerKeyEntry,
+    VerificationOutput, VerificationResultV2, VerifyFileV2Options,
     SIGNATURE_PROFILE_HYBRID_STANDARD_ALGORITHMS,
 };
 use serde::Serialize;
@@ -1612,10 +1612,7 @@ impl SignatureClient {
     /// Raw JSON is selected only by its JSON object/array opening delimiter.
     /// All other non-empty strings are treated as the core's Base64 transport
     /// representation. Neither path falls back to the other after a parse error.
-    pub fn parse_versioned_signature_str(
-        &self,
-        input: &str,
-    ) -> Result<MajikSignatureRecordInput> {
+    pub fn parse_versioned_signature_str(&self, input: &str) -> Result<MajikSignatureRecordInput> {
         let input = input.trim();
         if input.is_empty() {
             return Err(SignatureClientError::Invalid(
@@ -1641,10 +1638,7 @@ impl SignatureClient {
     }
 
     /// Return the protocol version declared by an already parsed record.
-    pub fn get_signature_protocol_version(
-        &self,
-        signature: &MajikSignatureRecordInput,
-    ) -> u8 {
+    pub fn get_signature_protocol_version(&self, signature: &MajikSignatureRecordInput) -> u8 {
         SignatureCore::get_protocol_version(signature)
     }
 
