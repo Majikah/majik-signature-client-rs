@@ -18,17 +18,17 @@ The main entry point is `SignatureClient`. It composes a `KeyClient<SigHooks>` a
 
 ## Install
 
-> **Release status:** `majik-signature-client 2.3.1` is published on crates.io. This release adds V2-native embedded and detached prior-file-path revisions, plus format-aware native-path MJKSMAP batch signing and verification. The existing V1 compatibility workflows remain explicitly available.
+> **Upcoming release:** `majik-signature-client 2.3.2` aligns the client with `majik-signature 2.3.0`, including canonical signing-profile presets and version-aware Base64, JSON, and CBOR record handling. It retains the V1 compatibility workflows and the V2-native streaming capabilities introduced in 2.3.1.
 
 ```sh
-cargo add majik-signature-client --version 2.3.1
+cargo add majik-signature-client --version 2.3.2
 ```
 
 Or declare it in `Cargo.toml`:
 
 ```toml
 [dependencies]
-majik-signature-client = "2.3.1"
+majik-signature-client = "2.3.2"
 ```
 
 The minimum supported Rust version is **1.92**.
@@ -91,10 +91,20 @@ A runnable version is kept in [`examples/quickstart.rs`](examples/quickstart.rs)
 
 There are two independent version numbers:
 
-- **Crate version** (for example, `2.0.0`) versions this Rust library's public API and package.
+- **Crate version** (currently `2.3.2` for the planned release) versions this Rust library's public API and package.
 - **Signature protocol version** (V1 or V2) identifies the signature record and wire format being processed.
 
-The crate supports both protocol generations. In 2.0.0, the normal unsuffixed content, buffered-file, batch, SignRoom session, and detached MJKSMAP signing methods use V2:
+The crate supports both protocol generations. The unsuffixed content, buffered-file, batch, SignRoom session, and detached MJKSMAP signing methods use V2 by default:
+
+The client delegates signature record schema validation and protocol dispatch to the
+`majik-signature 2.3.0` core dependency. Use `parse_versioned_signature_str()`
+for raw JSON or canonical Base64 input, `parse_versioned_signature_cbor()`
+for standalone CBOR records, and `get_signature_protocol_version()` after parsing.
+Malformed or unsupported V2 records are not retried as V1. The core namespace is
+also re-exported for lower-level operations such as version-aware commitment and
+digest verification; those require independently trusted signer keys and,
+for digest verification, an independently established digest.
+
 
 - `sign(..., None, ...)`, `sign_text(..., None, ...)`, `sign_content(...)`, `sign_and_serialize(...)`, `sign_to_json(...)`, and `sign_and_detach(...)` create or serialize V2 records using the default Ed25519 + ML-DSA-87 profile.
 - `sign_file(..., None, ...)` and `sign_file_detached(..., None, ...)` create V2 file records/envelopes.

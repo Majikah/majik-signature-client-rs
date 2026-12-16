@@ -15,13 +15,14 @@ use majik_signature::protocol::v2::types::{
     IntegrityResultV2, MajikTimestampV2, MultiSigEnvelopeV2JSON,
 };
 use majik_signature::{
-    CanSignResultV2, EnvelopeInfoV2, EnvelopeInput, EnvelopeInputV2, ExpectedSignerInput,
-    ExpectedSignerV2, FileVerificationV2, MajikSignature as SignatureCore,
-    MajikSignatureRecordInput, MajikSignatureRecordV2, MajikSignatureV2JSON, MajikSignerPublicKeys,
-    SealInfoV2, SignAndEmbedResult, SignDetachedResult, SignFileDetachedV2Result,
-    SignFileV2Options, SignFileV2Result, SignOptions, SignOptionsV2, SignatoriesFilterV2,
-    SignatoriesResultV2, SignerKeyEntry, VerificationOutput, VerificationResultV2,
-    VerifyFileV2Options,
+    CanSignResultV2, CommitmentVerificationOutput, DigestVerificationOutput, EnvelopeInfoV2,
+    EnvelopeInput, EnvelopeInputV2, ExpectedSignerInput, ExpectedSignerV2, FileVerificationV2,
+    MajikSignature as SignatureCore, MajikSignatureRecordInput, MajikSignatureRecordV2,
+    MajikSignatureV2JSON, MajikSignerPublicKeys, SealInfoV2, SignAndEmbedResult,
+    SignDetachedResult, SignFileDetachedV2Result, SignFileV2Options, SignFileV2Result, SignOptions,
+    SignOptionsV2, SignatoriesFilterV2, SignatoriesResultV2, SignatureDigestInput, SignerKeyEntry,
+    VerificationOutput, VerificationResultV2, VerifyFileV2Options,
+    SIGNATURE_PROFILE_HYBRID_STANDARD_ALGORITHMS,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -38,7 +39,7 @@ use crate::signing::{
 
 /// The default current V2 profile. KEM and key-agreement keys are not signing
 /// keys and are never selected implicitly.
-const DEFAULT_V2_ALGORITHMS: [&str; 2] = ["classic:ed25519", "pq:ml-dsa-87"];
+const DEFAULT_V2_ALGORITHMS: [&str; 2] = SIGNATURE_PROFILE_HYBRID_STANDARD_ALGORITHMS;
 
 /// Maximum number of independent files accepted by the client-level batch APIs.
 const MAX_CLIENT_FILE_BATCH: usize = 10_000;
@@ -1581,10 +1582,64 @@ impl SignatureClient {
         Ok(result)
     }
 
-    /// Parse a JSON record by its declared version. Malformed V2 records are
-    /// never retried as V1.
+    /// Parse a JSON value by its declared protocol version.
+    ///
+    /// Schema validation and V1/V2 dispatch are performed by the core crate.
+    /// A malformed V2 record is never retried as V1.
     pub fn parse_versioned_signature(&self, value: &Value) -> Result<MajikSignatureRecordInput> {
         Ok(SignatureCore::from_json_value(value)?)
+    }
+
+    /// Deserialize the canonical Base64 JSON representation of a V1 or V2 record.
+    ///
+    /// This delegates size checks, canonical Base64 validation, UTF-8 validation,
+    /// schema dispatch, and structural validation to the core crate.
+    pub fn deserialize_versioned_signature(
+        &self,
+        serialized: &str,
+    ) -> Result<MajikSignatureRecordInput> {
+        let serialized = serialized.trim();
+        if serialized.is_empty() {
+            return Err(SignatureClientError::Invalid(
+                "Serialized signature must not be empty.".into(),
+            ));
+        }
+        Ok(SignatureCore::deserialize(serialized)?)
+    }
+
+    /// Parse either a raw JSON string or canonical Base64 serialized record.
+    ///
+    /// Raw JSON is selected only by its JSON object/array opening delimiter.
+    /// All other non-empty strings are treated as the core's Base64 transport
+    /// representation. Neither path falls back to the other after a parse error.
+    pub fn parse_versioned_signature_str(&self, input: &str) -> Result<MajikSignatureRecordInput> {
+        let input = input.trim();
+        if input.is_empty() {
+            return Err(SignatureClientError::Invalid(
+                "Signature input must not be empty.".into(),
+            ));
+        }
+        if input.starts_with('{') || input.starts_with('[') {
+            return Ok(SignatureCore::from_json_str(input)?);
+        }
+        self.deserialize_versioned_signature(input)
+    }
+
+    /// Parse a CBOR-encoded V1 or V2 signature record.
+    ///
+    /// The core decodes the CBOR value once, dispatches from its declared
+    /// schema version, and rejects malformed or unsupported versions without
+    /// retrying the payload through another protocol parser.
+    pub fn parse_versioned_signature_cbor(
+        &self,
+        input: &[u8],
+    ) -> Result<MajikSignatureRecordInput> {
+        Ok(SignatureCore::from_cbor(input)?)
+    }
+
+    /// Return the protocol version declared by an already parsed record.
+    pub fn get_signature_protocol_version(&self, signature: &MajikSignatureRecordInput) -> u8 {
+        SignatureCore::get_protocol_version(signature)
     }
 
     /// Verify a parsed V1 or V2 record against the matching trust-input type.
@@ -1600,6 +1655,47 @@ impl SignatureClient {
             content,
             signature,
             expected_signer,
+            now,
+        )?)
+    }
+
+    /// Verify the signed commitment of a V1 or V2 record without the original content.
+    ///
+    /// The expected signer must come from an independently trusted source.
+    /// This verifies the signature over its canonical commitment; it does not
+    /// prove that the original content bytes are available or intact.
+    pub fn verify_versioned_commitment(
+        &self,
+        signature: &MajikSignatureRecordInput,
+        expected_signer: &ExpectedSignerInput,
+        now: Option<Timestamp>,
+    ) -> Result<CommitmentVerificationOutput> {
+        Ok(SignatureCore::verify_commitment(
+            signature,
+            expected_signer,
+            now,
+        )?)
+    }
+
+    /// Verify a version-matched digest commitment for a V1 or V2 record.
+    ///
+    /// V1 requires a Base64 SHA-256 digest and can additionally bind a
+    /// SignRoom session-context hash. V2 requires an algorithm-tagged
+    /// MajikHash. The caller must independently establish the digest and
+    /// trusted signer keys. V2 results are marked commitment-only.
+    pub fn verify_versioned_digest(
+        &self,
+        expected_digest: &SignatureDigestInput,
+        signature: &MajikSignatureRecordInput,
+        expected_signer: &ExpectedSignerInput,
+        expected_session_context_hash: Option<&str>,
+        now: Option<Timestamp>,
+    ) -> Result<DigestVerificationOutput> {
+        Ok(SignatureCore::verify_digest_versioned(
+            expected_digest,
+            signature,
+            expected_signer,
+            expected_session_context_hash,
             now,
         )?)
     }
@@ -2504,10 +2600,11 @@ mod tests {
     #[test]
     fn default_v2_profile_selects_only_ed25519_and_ml_dsa() {
         let algorithms = selected_algorithms(None);
-        assert_eq!(
-            algorithms,
-            vec!["classic:ed25519".to_string(), "pq:ml-dsa-87".to_string()]
-        );
+        let expected = SIGNATURE_PROFILE_HYBRID_STANDARD_ALGORITHMS
+            .iter()
+            .map(|algorithm| (*algorithm).to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(algorithms, expected);
 
         let key_ids = required_key_ids(&algorithms).expect("default algorithms are registered");
         assert_eq!(key_ids, vec![KeyId::Ed25519, KeyId::MlDsa87]);
