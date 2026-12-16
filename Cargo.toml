@@ -19,7 +19,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 rusqlite = "0.44.0"
 majik-key = "1.4.0"
 majik-signature = "2.3.0"
-majik-file = "2.0.0"
+majik-file = "2.0.1"
 majik-cjson = "1.0.0"
 base64 = "0.23"
 sha2 = "0.11.3"
