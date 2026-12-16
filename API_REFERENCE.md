@@ -6,11 +6,11 @@ This is the curated API guide for `majik-signature-client` 2.x. The generated [d
 
 The crate release version and the signature protocol version are different concepts.
 
-- **Crate 2.0.0** versions this Rust package and its public API.
+- **Crate 2.3.2** versions this Rust package and its public API in the planned release.
 - **Protocol V1** is the legacy Majik Signature record/envelope generation.
 - **Protocol V2** is the current algorithm-agile generation.
 
-Both protocol generations remain supported. In 2.0.0, the unsuffixed content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signing methods default to V2. The default profile is Ed25519 + ML-DSA-87; V2 option and registry models can select other registered signature algorithms. Use explicit `*_v1` methods or `Versioned*Options::V1(...)` variants when creating legacy V1 records. The older unsuffixed verification methods that accept V1-only models—such as `verify` and `verify_file`—remain V1-specific. Use `verify_versioned` and `verify_file_versioned` to verify either protocol generation. Detached versioned verification requires an explicitly tagged V1 or V2 envelope input.
+Both protocol generations remain supported. The unsuffixed content, buffered-file, client batch, SignRoom-session, and detached MJKSMAP signing methods default to V2. The default profile is Ed25519 + ML-DSA-87; V2 option and registry models can select other registered signature algorithms. Use explicit `*_v1` methods or `Versioned*Options::V1(...)` variants when creating legacy V1 records. The older unsuffixed verification methods that accept V1-only models—such as `verify` and `verify_file`—remain V1-specific. Use `verify_versioned` and `verify_file_versioned` to verify either protocol generation. Detached versioned verification requires an explicitly tagged V1 or V2 envelope input.
 
 ## 2. Main entry point
 
@@ -58,6 +58,33 @@ The crate root re-exports frequently used types:
 
 The root also re-exports the dependency namespaces `majik_key_client`, `majik_file`, and `majik_signature`. Some lower-level types, including `MajikKey`, `Timestamp`, and `rusqlite::Connection`, are defined by their own crates; add those crates as direct dependencies when naming those types in your application.
 
+### Version-aware record input and commitment verification
+
+The Rust client follows the TypeScript client's input-normalization model while
+using the Rust core's strict version dispatch:
+
+- Structured JSON uses `parse_versioned_signature(value)`.
+- Raw JSON strings and canonical Base64 serialized records use
+  `parse_versioned_signature_str(input)`. The raw JSON branch is selected from
+  the input's opening delimiter; a parse failure is surfaced without retrying
+  it as Base64 or as another protocol.
+- `deserialize_versioned_signature(serialized)` explicitly accepts the
+  canonical Base64 representation.
+- Standalone CBOR records use `parse_versioned_signature_cbor(bytes)`.
+- `get_signature_protocol_version(record)` reports the parsed record's
+  declared V1 or V2 schema version.
+
+These are structural parsing operations; they do not authenticate a signer.
+The core 2.3.0 namespace is re-exported as `majik_signature`. Its
+`MajikSignature::verify_with_key`, `verify_commitment`, and
+`verify_digest_versioned` methods are available for lower-level workflows.
+The client also exposes `verify_versioned_commitment` and
+`verify_versioned_digest` wrappers. Both require an explicitly supplied,
+version-matched `ExpectedSignerInput`; digest verification additionally
+requires an independently established digest. V2 digest results are explicitly
+commitment-only and must not be represented as verification of original bytes.
+
+
 ## 4. V2 and version-dispatched signing
 
 ### 4.1 Content operations
@@ -77,7 +104,14 @@ Version-dispatched verification:
 - `verify_versioned_with_key(...)` — resolves trusted keys from a caller-held Majik Key.
 - `verify_versioned_for_account(...)` — resolves trusted keys from a local account; `None` selects the active account.
 - `verify_versioned_for_contact(...)` — resolves trusted public keys from a saved contact.
-- `parse_versioned_signature(value)` / `verify_versioned_signature(...)` — parse or verify a versioned record in structured JSON workflows.
+- `parse_versioned_signature(value)` — parse a structured JSON value by its declared protocol version.
+- `parse_versioned_signature_str(input)` — parse raw JSON or canonical Base64 serialized V1/V2 records.
+- `deserialize_versioned_signature(serialized)` — decode the core's canonical Base64 JSON transport representation.
+- `parse_versioned_signature_cbor(bytes)` — decode standalone V1/V2 CBOR records.
+- `get_signature_protocol_version(record)` — return the declared version of a parsed record.
+- `verify_versioned_signature(...)` — verify V1/V2 content against an explicitly version-matched trusted-signer input.
+- `verify_versioned_commitment(...)` — verify a signed commitment without the original content bytes.
+- `verify_versioned_digest(...)` — verify an independently established V1 Base64 SHA-256 or V2 algorithm-tagged digest commitment.
 
 Explicit V2 content methods remain available:
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.2 (unreleased)
+
+- Raise the minimum `majik-signature` core dependency to 2.3.0 and align the client package version at 2.3.2.
+- Derive the Rust client's default V2 signing algorithms from the core's canonical Hybrid Standard profile preset instead of duplicating algorithm identifiers.
+- Add version-aware parsing for raw JSON, canonical Base64 serialized records, and standalone CBOR records; expose protocol-version inspection.
+- Add client wrappers for version-aware commitment and digest verification using explicit, version-matched trusted signer inputs.
+- Add regression coverage for V1/V2 JSON, Base64, and CBOR parsing, protocol dispatch, commitment/digest checks, malformed inputs, and unsupported schema versions.
+- Update the README and API reference for the 2.3.2 client API and its 2.3.0 core dependency.
+
 ## 2.3.1
 
 - Add V2-native prior-file-path embedded and detached streaming revisions. Prior files are verified from bounded readers before their V2 envelope is continued.
